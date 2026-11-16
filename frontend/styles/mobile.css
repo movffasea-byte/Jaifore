@@ -60,8 +60,11 @@
 /* ── Cart drawer ───────────────────────────────────── */
 body.cd-lock { overflow: hidden; }
 
+/* The cookie banner (cookie-consent.js, inline z-index 99999) is a full-width bar at the bottom of
+   the screen. Under it, the drawer's Checkout button, which sits at the bottom, could not be clicked
+   while the banner was showing. A modal drawer belongs above a page banner, so it goes higher. */
 .cd-backdrop {
-  position: fixed; inset: 0; z-index: var(--z-drawer);
+  position: fixed; inset: 0; z-index: 100000;
   background: rgba(20, 18, 28, 0.45);
   opacity: 0; visibility: hidden;
   transition: opacity 0.25s ease, visibility 0.25s;
@@ -69,7 +72,7 @@ body.cd-lock { overflow: hidden; }
 .cd-backdrop.open { opacity: 1; visibility: visible; }
 
 .cd-drawer {
-  position: fixed; z-index: calc(var(--z-drawer) + 1);
+  position: fixed; z-index: 100001;
   top: 0; right: 0; bottom: 0; width: min(420px, 100%);
   display: flex; flex-direction: column;
   background: var(--surface); color: var(--ink);

@@ -77,3 +77,19 @@ describe('controls handled by a page-level click listener must not stop the clic
     expect(offenders).toEqual([]);
   });
 });
+
+describe('cart drawer layering', () => {
+  // The cookie banner is a full-width bar at the bottom of the screen, where the drawer's
+  // Checkout button is. The drawer must sit above it or the button cannot be clicked.
+  const zOf = (source, selectorStart) => {
+    const block = source.slice(source.indexOf(selectorStart)).match(/\{[^}]*\}/)[0];
+    return Number(block.match(/z-index:\s*(\d+)/)[1]);
+  };
+
+  it('the drawer and its backdrop are above the cookie banner', () => {
+    const banner = Number(read('scripts/cookie-consent.js').match(/z-index:\s*(\d+)/)[1]);
+    const css = read('styles/mobile.css');
+    expect(zOf(css, '.cd-backdrop {')).toBeGreaterThan(banner);
+    expect(zOf(css, '.cd-drawer {')).toBeGreaterThan(zOf(css, '.cd-backdrop {'));
+  });
+});
