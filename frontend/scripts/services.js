@@ -85,7 +85,7 @@ function renderQtyStepper(productId, category) {
   if (category !== 'design') return '';
   const qty = getDesignQty(productId);
   return `
-    <div class="qty-stepper" onclick="event.stopPropagation()">
+    <div class="qty-stepper">
       <button class="qty-minus-btn" type="button" data-product-id="${productId}" ${qty <= MIN_QUANTITY ? 'disabled' : ''}>−</button>
       <input type="number" class="qty-input" data-product-id="${productId}" value="${qty}" min="${MIN_QUANTITY}" inputmode="numeric" aria-label="Quantity"/>
       <button class="qty-plus-btn" type="button" data-product-id="${productId}">+</button>
@@ -116,7 +116,7 @@ document.addEventListener('change', (e) => {
 // ── WISHLIST HEART (item 19) ────────────────────────
 function renderWishlistHeart(productId, category) {
   if (category === 'webdev') return '';
-  return `<button class="wishlist-heart-btn" type="button" data-product-id="${productId}" onclick="event.stopPropagation()" aria-label="Save for later">♡</button>`;
+  return `<button class="wishlist-heart-btn" type="button" data-product-id="${productId}" aria-label="Save for later">♡</button>`;
 }
 
 let wishlistedProductIds = new Set();
