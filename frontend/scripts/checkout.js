@@ -44,8 +44,10 @@ function escapeHtml(str) {
   }[c]));
 }
 
+// Product images are stored as relative paths ("images/148.png"), so those count as images too.
+// (Keep in step with isImage() in mobile-app.js, which is what the cart drawer uses.)
 function isImageSrc(value) {
-  return typeof value === 'string' && /^(https?:|data:image)/i.test(value);
+  return typeof value === 'string' && /^(https?:|data:image|blob:|\/|[\w.-]+\/)/i.test(value);
 }
 
 async function apiPost(path, body, timeoutMs = 30000) {
