@@ -240,6 +240,7 @@ function addToCart(product, size, category, qty = 1) {
   const saved = saveCart();
   updateCartCount();
   showCartNotification(product.name);
+  try { window.JFTrack && window.JFTrack.addToCart(candidate, addQty); } catch (e) { /* tracking must never break the page */ }
   if (!saved) {
     showCartToast('Cart saved for this visit only — your browser storage is full.');
   }

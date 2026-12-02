@@ -252,6 +252,7 @@ async function init() {
     // we know productId resolved to something real). Matches services.js/
     // category.js's rule: engagement, not mere page-existence.
     recordProductView(product.id);
+    try { window.JFTrack && window.JFTrack.viewContent({ id: product.id, name: product.name, price: product.price, category: product.category }); } catch (e) { /* tracking must never break the page */ }
 
     document.getElementById('studioProductName').textContent = product.name;
     document.getElementById('panelMerchName').textContent    = product.name;

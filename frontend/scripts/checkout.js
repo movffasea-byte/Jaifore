@@ -533,6 +533,7 @@ async function placeOrder() {
 
   setLoading(true);
   showMsg('Taking you to secure payment...');
+  try { window.JFTrack && window.JFTrack.initiateCheckout(cart); } catch (e) { /* tracking must never break the page */ }
 
   const res = await apiPost('/api/stripe/create-checkout-session', { items: cart, contact, shipping_method: shippingMethod });
 
@@ -603,6 +604,7 @@ async function confirmOrder(sessionId) {
       });
       const data = await res.json();
       if (data.status === 'paid') {
+        try { window.JFTrack && window.JFTrack.purchase(data); } catch (e) { /* tracking must never break the page */ } // the server's own order figures; fires once per order
         finish('✓ Order placed successfully! Redirecting...');
         return;
       }

@@ -5,7 +5,7 @@
 
 (function () {
   // Don't show if already accepted or declined
-  if (localStorage.getItem('jaifore_cookie_consent')) return;
+  if (localStorage.getItem('jaifore_cookie_consent_v2')) return;
 
   const banner = document.createElement('div');
   banner.id = 'cookieBanner';
@@ -32,7 +32,8 @@
   banner.innerHTML = `
     <div style="flex:1;min-width:240px;">
       🍪 We use essential cookies and localStorage to keep you logged in and maintain your cart.
-      We do not use advertising or tracking cookies.
+      If you accept, we also use advertising and analytics tools (Meta and Google) to measure our ads and improve the site.
+      Decline and they stay off.
       <a href="privacy-policy.html" style="color:#c4a8f0;text-decoration:underline;margin-left:4px;">Learn more</a>
     </div>
     <div style="display:flex;gap:0.6rem;flex-shrink:0;">
@@ -70,7 +71,8 @@
   }, 800);
 
   function dismiss(choice) {
-    localStorage.setItem('jaifore_cookie_consent', choice);
+    localStorage.setItem('jaifore_cookie_consent_v2', choice);
+    window.dispatchEvent(new CustomEvent('jaifore:consent', { detail: choice }));
     banner.style.transform = 'translateY(100%)';
     setTimeout(() => banner.remove(), 400);
   }

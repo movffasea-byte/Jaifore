@@ -138,3 +138,88 @@ describe('design preview for the cart thumbnail (designedSnapshot)', () => {
     expect((await run(opts)).url).toBe(FALLBACK);
   });
 });
+
+describe('ad tracking (tracking.js) respects consent and never double counts', () => {
+  const code = read('scripts/tracking.js');
+
+  function boot({ ids = { metaPixelId: '123', ga4Id: 'G-TEST' }, consent = 'accepted', search = '' } = {}) {
+    const calls = { fbq: [], gtag: [], scripts: [] };
+    const store = (init) => { const m = new Map(Object.entries(init)); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) }; };
+    const win = {
+      JAIFORE_TRACKING: ids,
+      location: { search },
+      addEventListener: (n, f) => { win._l = win._l || {}; win._l[n] = f; },
+    };
+    win.fbq = undefined;
+    const doc = { head: { appendChild: (s) => calls.scripts.push(s.src) }, createElement: () => ({}) };
+    const local = store(consent ? { jaifore_cookie_consent_v2: consent } : {});
+    const sess = store({});
+    // fbq/gtag are created by the script itself; record their calls through the queues it keeps.
+    vm.runInNewContext(code, { window: win, document: doc, localStorage: local, sessionStorage: sess, URLSearchParams, Date, encodeURIComponent, String, Number, Math, JSON, Object, isFinite, parseInt, Array, arguments: undefined });
+    return { win, calls, local, sess, fbq: () => (win.fbq && win.fbq.queue ? win.fbq.queue.map(a => Array.from(a)) : []), ga: () => (win.dataLayer || []).map(a => Array.from(a)) };
+  }
+
+  it('loads nothing without consent, and its calls do nothing', () => {
+    const t = boot({ consent: null });
+    expect(t.calls.scripts).toEqual([]);
+    t.win.JFTrack.addToCart({ id: 1, name: 'Tee', price: 20 }, 1);
+    expect(t.fbq()).toEqual([]);
+  });
+
+  it('loads nothing when the visitor declined', () => {
+    expect(boot({ consent: 'declined' }).calls.scripts).toEqual([]);
+  });
+
+  it('loads nothing when no IDs are configured, even with consent', () => {
+    expect(boot({ ids: {} }).calls.scripts).toEqual([]);
+  });
+
+  it('starts after consent is given later on the same page', () => {
+    const t = boot({ consent: null });
+    t.local.setItem('jaifore_cookie_consent_v2', 'accepted');
+    t.win._l['jaifore:consent']({ detail: 'accepted' });
+    expect(t.calls.scripts.length).toBe(2);
+  });
+
+  it('sends real product ids, prices and USD for the shop events', () => {
+    const t = boot();
+    t.win.JFTrack.addToCart({ id: 12, name: 'Tee', price: '25.00' }, 2);
+    const add = t.fbq().find(a => a[1] === 'AddToCart');
+    expect(add[2]).toMatchObject({ content_ids: ['12'], value: 50, currency: 'USD' });
+    const chk = (t.win.JFTrack.initiateCheckout([{ id: 12, name: 'Tee', price: 25, qty: 2 }]), t.fbq().find(a => a[1] === 'InitiateCheckout'));
+    expect(chk[2]).toMatchObject({ value: 50, currency: 'USD', num_items: 1 });
+  });
+
+  it('fires Purchase once per order, with an event id for de-duplication', () => {
+    const t = boot();
+    const order = { orderId: 99, value: 55, currency: 'USD', items: [{ id: 12, qty: 2, price: 25 }] };
+    t.win.JFTrack.purchase(order);
+    t.win.JFTrack.purchase(order); // page reloaded / polled twice
+    const buys = t.fbq().filter(a => a[1] === 'Purchase');
+    expect(buys).toHaveLength(1);
+    expect(buys[0][2]).toMatchObject({ value: 55, currency: 'USD' });
+    expect(buys[0][3]).toEqual({ eventID: 'purchase_99' });
+  });
+
+  it('ignores a Purchase with no order id (nothing is made up)', () => {
+    const t = boot();
+    t.win.JFTrack.purchase({ value: 55 });
+    expect(t.fbq().filter(a => a[1] === 'Purchase')).toHaveLength(0);
+  });
+
+  it('keeps campaign parameters for the session only', () => {
+    const t = boot({ search: '?utm_source=instagram&utm_campaign=launch&fbclid=abc&other=1' });
+    expect(t.win.JFTrack.attribution()).toEqual({ utm_source: 'instagram', utm_campaign: 'launch', fbclid: 'abc' });
+  });
+
+  it('is wired into the cart, checkout and every page that uses the API', () => {
+    expect(read('data/cart.js')).toMatch(/JFTrack\.addToCart\(candidate, addQty\)/);
+    expect(read('scripts/checkout.js')).toMatch(/JFTrack\.initiateCheckout\(cart\)/);
+    expect(read('scripts/checkout.js')).toMatch(/data\.status === 'paid'\) \{\s*try \{ window\.JFTrack && window\.JFTrack\.purchase\(data\)/);
+    for (const f of ['index', 'services', 'category', 'configurator', 'checkout']) {
+      const html = read(`${f}.html`);
+      expect(html.indexOf('scripts/config.js')).toBeLessThan(html.indexOf('scripts/tracking.js'));
+      expect(html).toMatch(/scripts\/tracking\.js/);
+    }
+  });
+});

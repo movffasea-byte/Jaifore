@@ -265,3 +265,27 @@ describe('webhookHandler — payment record and stock commit with the order', ()
     expect(mockClient.release).toHaveBeenCalled();
   });
 });
+
+describe('GET /session-status — what the Purchase ad event is built from', () => {
+  const express = require('express');
+  const request = require('supertest');
+  const stripeRouter = require('../routes/stripe');
+  const app = express();
+  app.use((r, _res, next) => { r.user = { id: 7 }; next(); });
+  app.use('/', stripeRouter);
+
+  it('returns the paid order\'s real total, currency and items', async () => {
+    mockPool.query.mockResolvedValueOnce({ rows: [{ id: 99, total: '55.00', currency: 'USD',
+      items: [{ id: 12, name: 'Tee', qty: 2, price: 25 }] }] });
+    const res = await request(app).get('/session-status?session_id=cs_1');
+    expect(res.body).toEqual({ status: 'paid', orderId: 99, value: 55, currency: 'USD',
+      items: [{ id: 12, qty: 2, price: 25 }] });
+    expect(mockPool.query.mock.calls[0][1]).toEqual(['cs_1', 7]); // only the signed-in owner's order
+  });
+
+  it('says pending, with no figures, until the webhook has created the order', async () => {
+    mockPool.query.mockResolvedValueOnce({ rows: [] });
+    const res = await request(app).get('/session-status?session_id=cs_1');
+    expect(res.body).toEqual({ status: 'pending' });
+  });
+});

@@ -546,6 +546,7 @@ document.querySelectorAll('.load-more-btn').forEach(btn => {
 
 // ── PRODUCT MODAL ────────────────────────────────────
 async function openModal(product, category) {
+  try { window.JFTrack && window.JFTrack.viewContent({ id: product.id, name: product.name, price: product.price, category: category }); } catch (e) { /* tracking must never break the page */ }
   currentModalProduct = product;
   selectedSize        = null;
   selectedPrintSize   = null;

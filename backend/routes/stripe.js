@@ -397,10 +397,20 @@ router.get('/session-status', authenticate, async (req, res) => {
   }
   try {
     const result = await pool.query(
-      'SELECT id FROM orders WHERE stripe_session_id = $1 AND user_id = $2',
+      'SELECT id, total, currency, items FROM orders WHERE stripe_session_id = $1 AND user_id = $2',
       [sessionId, req.user.id]
     );
-    res.json(result.rows.length ? { status: 'paid', orderId: result.rows[0].id } : { status: 'pending' });
+    if (!result.rows.length) return res.json({ status: 'pending' });
+    const o = result.rows[0];
+    // The paid order's own figures, so the browser's Purchase event reports what was
+    // really charged (never numbers the page made up).
+    res.json({
+      status: 'paid',
+      orderId: o.id,
+      value: Number(o.total),
+      currency: o.currency || 'USD',
+      items: (Array.isArray(o.items) ? o.items : []).map(i => ({ id: i.id, qty: Number(i.qty) || 1, price: Number(i.price) || 0 })),
+    });
   } catch (err) {
     console.error('[stripe] session-status failed:', err.message);
     res.status(500).json({ error: 'Could not check the payment status.' });

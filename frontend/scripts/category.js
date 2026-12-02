@@ -495,6 +495,7 @@ function renderCard(product, index) {
 
 // ── PRODUCT MODAL ────────────────────────────────────
 async function openModal(product) {
+  try { window.JFTrack && window.JFTrack.viewContent({ id: product.id, name: product.name, price: product.price, category: currentCategory }); } catch (e) { /* tracking must never break the page */ }
   const meta = CATEGORY_META[currentCategory] || CATEGORY_META.apparel;
   currentProduct    = product;
   selectedSize      = null;
