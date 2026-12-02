@@ -1139,6 +1139,55 @@ document.querySelectorAll('.sz-btn').forEach(btn => {
   });
 });
 
+// ── DESIGN PREVIEW (cart / wishlist thumbnail) ────────
+// Draws the garment photo plus every design on it into a small JPEG, uploads it
+// and returns its short URL. Any failure returns the fallback (the blank
+// mockup), so adding to the cart is never blocked by this.
+function loadCorsImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+
+async function designedSnapshot(fallback) {
+  try {
+    const token = localStorage.getItem('jaifore_token');
+    const container = document.getElementById('canvasContainer');
+    const cw = container && container.offsetWidth, ch = container && container.offsetHeight;
+    if (!token || !cw || !ch) return fallback;
+    const gender = currentGender || 'male';
+    // Prefer the front view; otherwise the first view of this garment that has designs.
+    const view = (designsByView[`${gender}_front`] || []).length ? 'front'
+      : ['back', 'side'].find(v => (designsByView[`${gender}_${v}`] || []).length);
+    const mockupSrc = view && MOCKUPS[gender]?.[view];
+    if (!mockupSrc) return fallback;
+
+    const OUT_W = 600, k = OUT_W / cw;
+    const canvas = document.createElement('canvas');
+    canvas.width = OUT_W; canvas.height = Math.round(ch * k);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(await loadCorsImage(jfWeb(mockupSrc)), 0, 0, canvas.width, canvas.height);
+    for (const d of designsByView[`${gender}_${view}`]) {
+      ctx.drawImage(await loadCorsImage(jfWeb(d.src)), d.x * k, d.y * k, d.w * k, d.h * k);
+    }
+
+    const res = await fetch(`${API}/api/uploads`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+      body: JSON.stringify({ dataUrl: canvas.toDataURL('image/jpeg', 0.85), name: 'design-preview.jpg', kind: 'preview' })
+    });
+    const data = await res.json().catch(() => ({}));
+    return res.ok && data.url ? data.url : fallback;
+  } catch {
+    return fallback; // tainted canvas, offline, quota... keep the blank mockup
+  }
+}
+
 // ── ADD TO CART ───────────────────────────────────────
 // item 18: quantity is fulfilled by calling addToCart() N times (Option A —
 // no changes needed to cart.js's accumulation model). cart.js's existing
@@ -1146,7 +1195,7 @@ document.querySelectorAll('.sz-btn').forEach(btn => {
 // item 18 config-signature fix in cart.js ensures these N calls always merge
 // into ONE line (same designs/gender/printSize) rather than creating N
 // separate lines or accidentally merging into an unrelated configuration.
-document.getElementById('addToCartBtn').addEventListener('click', () => {
+document.getElementById('addToCartBtn').addEventListener('click', async () => {
   if (!selectedSize) { showMsg('Please select a garment size first.'); return; }
 
   if (!allDesigns().length) { showMsg('Add at least one design to your merch.'); return; }
@@ -1159,7 +1208,12 @@ document.getElementById('addToCartBtn').addEventListener('click', () => {
   // cart/checkout thumbnail, so the customer sees their configured product,
   // not a blank icon.
   const gender          = currentGender || 'male';
-  const snapshotImage   = MOCKUPS[gender]?.front || product.image_url || '';
+  const addBtn = document.getElementById('addToCartBtn');
+  if (addBtn.disabled) return; // a second click while the preview is being made
+  addBtn.disabled = true;
+  let snapshotImage;
+  try { snapshotImage = await designedSnapshot(MOCKUPS[gender]?.front || product.image_url || ''); }
+  finally { addBtn.disabled = false; }
 
   const cartProduct = {
     ...product,
@@ -1212,7 +1266,7 @@ document.getElementById('saveForLaterBtn')?.addEventListener('click', async () =
   const unitPrice     = unitTotal();
 
   const gender        = currentGender || 'male';
-  const snapshotImage = MOCKUPS[gender]?.front || product.image_url || '';
+  const snapshotImage = await designedSnapshot(MOCKUPS[gender]?.front || product.image_url || '');
 
   const payload = {
     productId:     product.id,

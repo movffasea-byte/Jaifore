@@ -93,3 +93,48 @@ describe('cart drawer layering', () => {
     expect(zOf(css, '.cd-drawer {')).toBeGreaterThan(zOf(css, '.cd-backdrop {'));
   });
 });
+
+describe('design preview for the cart thumbnail (designedSnapshot)', () => {
+  const src = read('scripts/configurator.js');
+  const body = src.match(/async function designedSnapshot\([^)]*\) \{[\s\S]*?\n\}/)[0];
+  const FALLBACK = 'images/blank.png';
+
+  // Runs the real function against a small fake page.
+  function run({ token = 't', width = 300, fetchRes, drawThrows = false } = {}) {
+    const calls = { draws: [], fetch: null };
+    const ctx = { fillRect() {}, fillStyle: '', drawImage: (...a) => { if (drawThrows) throw new Error('tainted'); calls.draws.push(a); } };
+    const sandbox = {
+      localStorage: { getItem: () => token },
+      document: {
+        getElementById: () => ({ offsetWidth: width, offsetHeight: width * 1.25 }),
+        createElement: () => ({ getContext: () => ctx, toDataURL: () => 'data:image/jpeg;base64,AAAA' }),
+      },
+      currentGender: 'male',
+      designsByView: { male_front: [{ src: 'a.png', x: 30, y: 60, w: 90, h: 90 }] },
+      MOCKUPS: { male: { front: 'm.png' } },
+      API: 'https://api',
+      jfWeb: (u) => u,
+      loadCorsImage: async () => ({}),
+      fetch: async (url, opt) => { calls.fetch = { url, body: JSON.parse(opt.body) }; return fetchRes; },
+    };
+    const fn = vm.runInNewContext(`(${body})`, sandbox);
+    return fn(FALLBACK).then((url) => ({ url, calls }));
+  }
+
+  it('uploads the garment with the designs on it and returns the short URL', async () => {
+    const { url, calls } = await run({ fetchRes: { ok: true, json: async () => ({ url: 'https://s/p.jpg' }) } });
+    expect(url).toBe('https://s/p.jpg');
+    expect(calls.fetch.body.kind).toBe('preview');
+    expect(calls.draws).toHaveLength(2);                 // garment + one design
+    expect(calls.draws[1].slice(1)).toEqual([60, 120, 180, 180]); // positions scaled 300px -> 600px
+  });
+
+  it.each([
+    ['not logged in', { token: null }],
+    ['the upload is refused', { fetchRes: { ok: false, json: async () => ({}) } }],
+    ['the canvas is tainted', { drawThrows: true, fetchRes: { ok: true, json: async () => ({ url: 'x' }) } }],
+    ['the editor is not visible', { width: 0 }],
+  ])('keeps the blank mockup when %s', async (_n, opts) => {
+    expect((await run(opts)).url).toBe(FALLBACK);
+  });
+});

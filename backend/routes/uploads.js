@@ -70,8 +70,12 @@ router.post('/', authenticate, async (req, res) => {
 
   // Counted only for valid images. If Redis can't count, let the upload through:
   // the route's rate limiter still applies and customers shouldn't be blocked by a cache outage.
-  const used = await cacheIncr(`uploads:${req.user.id}`, 24 * 60 * 60);
-  if (used !== null && used > uploadDailyCap()) {
+  // Design previews (the cart thumbnail) have their own, higher counter so they
+  // never use up a customer's artwork uploads, but are still bounded.
+  const isPreview = req.body?.kind === 'preview';
+  const used = await cacheIncr(`uploads:${isPreview ? 'preview:' : ''}${req.user.id}`, 24 * 60 * 60);
+  const cap = isPreview ? (Number(process.env.UPLOAD_PREVIEW_DAILY_CAP) || 150) : uploadDailyCap();
+  if (used !== null && used > cap) {
     return res.status(429).json({ error: 'Daily upload limit reached. Please try again tomorrow.' });
   }
 

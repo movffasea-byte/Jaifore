@@ -55,6 +55,22 @@ describe('per-user upload quota', () => {
     expect(axios.post).toHaveBeenCalledTimes(1); // nothing stored for the blocked one
   });
 
+  it('counts design previews on their own counter, not the artwork one', async () => {
+    process.env.UPLOAD_USER_DAILY_CAP = '1';
+    cacheIncr.mockResolvedValueOnce(50); // would be over the artwork cap of 1
+    const res = await upload({ dataUrl: dataUrl('image/png', PNG), kind: 'preview' });
+    expect(res.status).toBe(201);
+    expect(cacheIncr).toHaveBeenCalledWith('uploads:preview:42', 86400);
+  });
+
+  it('still bounds design previews', async () => {
+    process.env.UPLOAD_PREVIEW_DAILY_CAP = '3';
+    cacheIncr.mockResolvedValueOnce(4);
+    const res = await upload({ dataUrl: dataUrl('image/png', PNG), kind: 'preview' });
+    delete process.env.UPLOAD_PREVIEW_DAILY_CAP;
+    expect(res.status).toBe(429);
+  });
+
   it('does not count a file that is not a valid image', async () => {
     const res = await upload({ dataUrl: dataUrl('image/png', Buffer.from('not a png')) });
     expect(res.status).toBeGreaterThanOrEqual(400);
