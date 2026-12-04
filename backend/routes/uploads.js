@@ -27,6 +27,13 @@ const uploadDailyCap = () => Number(process.env.UPLOAD_USER_DAILY_CAP) || 30;
 
 const router = express.Router();
 
+// A SUPABASE_URL typed without its scheme would make every axios call fail with
+// "Invalid URL", so add https:// and drop any trailing slash.
+function supabaseBase(url) {
+  const u = String(url).trim().replace(/\/+$/, '');
+  return /^https?:\/\//i.test(u) ? u : `https://${u}`;
+}
+
 const SIGNED_URL_SECONDS = 5 * 60;
 // <userId>/<uuid>.<ext>, exactly what POST / generates.
 const OBJECT_PATH = /^\d+\/[0-9a-f-]{36}\.(png|jpg|webp|gif)$/;
@@ -80,7 +87,7 @@ router.post('/', authenticate, async (req, res) => {
   }
 
   const objectPath = `${req.user.id}/${crypto.randomUUID()}.${ext}`;
-  const base = SUPABASE_URL.replace(/\/$/, '');
+  const base = supabaseBase(SUPABASE_URL);
 
   try {
     await axios.post(`${base}/storage/v1/object/${SUPABASE_BUCKET}/${objectPath}`, buffer, {
@@ -132,7 +139,7 @@ router.post('/product-image', authenticate, requireAdmin, async (req, res) => {
   if (image.error) return res.status(image.status).json({ error: image.error });
   if (image.ext === 'gif') return res.status(400).json({ error: 'Product photos must be JPG, PNG or WEBP.' });
 
-  const base = SUPABASE_URL.replace(/\/$/, '');
+  const base = supabaseBase(SUPABASE_URL);
   const bucket = PRODUCT_BUCKET();
   const auth = { Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}` };
 
@@ -189,7 +196,7 @@ router.get('/original', authenticate, requireAdmin, async (req, res) => {
   const objectPath = String(req.query.path || '');
   if (!OBJECT_PATH.test(objectPath)) return res.status(400).json({ error: 'Invalid path.' });
 
-  const base = SUPABASE_URL.replace(/\/$/, '');
+  const base = supabaseBase(SUPABASE_URL);
   try {
     const { data } = await axios.post(
       `${base}/storage/v1/object/sign/${SUPABASE_PRIVATE_BUCKET}/${objectPath}`,

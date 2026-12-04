@@ -261,3 +261,15 @@ describe('admin product images', () => {
     expect(JSON.stringify(res.body)).not.toContain('Bucket not found');
   });
 });
+
+describe('SUPABASE_URL without a scheme', () => {
+  afterEach(() => { process.env.SUPABASE_URL = 'https://proj.supabase.co/'; });
+
+  it('adds https:// instead of failing with Invalid URL', async () => {
+    process.env.SUPABASE_URL = 'proj.supabase.co';
+    const res = await upload({ dataUrl: dataUrl('image/png', PNG) });
+    expect(res.status).toBe(201);
+    expect(axios.post.mock.calls[0][0]).toMatch(/^https:\/\/proj\.supabase\.co\/storage\/v1\/object\/artwork\//);
+    expect(res.body.url).toMatch(/^https:\/\/proj\.supabase\.co\/storage\//);
+  });
+});
