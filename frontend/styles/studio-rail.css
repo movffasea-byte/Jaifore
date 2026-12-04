@@ -7,7 +7,7 @@
 /* ── Garment rail ─────────────────────────────────── */
 .rail-band {
   position: relative;
-  margin: 0 0 0.5rem;
+  margin: 1.5rem 0 0.5rem;
   padding: 1.6rem 0 0.6rem;
   background: radial-gradient(900px 260px at 50% 0, #33194d, #0b0710);
   color: var(--cream, #f8f6e0);
