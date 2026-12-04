@@ -7,7 +7,7 @@
       that garment in the Studio, keeping the chosen gender (?gender=).
    2. Gender buttons are hidden for a gender the garment has no photo for.
    3. The graphics grid becomes a vertical wheel. Turning it previews the graphic
-      on the garment; the Add button (or Enter) places it with the existing
+      on the garment; clicking a graphic (or Enter) places it with the existing
       addDesign(). A "Grid view" button brings the old grid back.
    Any failure leaves the Studio exactly as it was.
    ================================ */
@@ -153,8 +153,7 @@
     box.innerHTML =
       '<div class="gd-wheel" id="gdWheel"></div>' +
       '<div class="gd-sel" aria-hidden="true"></div>' +
-      '<div class="gd-bar"><div class="gd-cur" id="gdCur" aria-live="polite"></div>' +
-      '<button type="button" class="gd-add" id="gdAdd">Add to garment</button></div>' +
+      '<div class="gd-bar"><div class="gd-cur" id="gdCur" aria-live="polite"></div></div>' +
       '<button type="button" class="gd-switch" id="gdSwitch">Grid view</button>';
     const wheel = box.querySelector('#gdWheel');
     const cur = box.querySelector('#gdCur');
@@ -258,14 +257,14 @@
       const slot = e.target.closest('.gd-slot');
       if (!slot || !slot.dataset.i) return;
       const i = Number(slot.dataset.i);
-      if (i === idx) addCurrent(); else go(i);
+      go(i, false);   // centre it, then put it on the garment
+      addCurrent();
     });
     box.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowDown') { e.preventDefault(); go(idx + 1); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); go(idx - 1); }
       else if (e.key === 'Enter') { e.preventDefault(); addCurrent(); }
     });
-    box.querySelector('#gdAdd').addEventListener('click', addCurrent);
 
     const sw = box.querySelector('#gdSwitch');
     function setMode(useGrid) {
