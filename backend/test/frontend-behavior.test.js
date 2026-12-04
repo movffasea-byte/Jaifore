@@ -223,3 +223,41 @@ describe('ad tracking (tracking.js) respects consent and never double counts', (
     }
   });
 });
+
+describe('Studio garment rail and graphics wheel', () => {
+  const html = read('configurator.html');
+  const configurator = read('scripts/configurator.js');
+  const rail = read('scripts/studio-rail.js');
+
+  it('studio-rail.js is valid JavaScript', () => {
+    expect(() => new vm.Script(rail)).not.toThrow();
+  });
+
+  it('the page loads the rail script after configurator.js, plus its styles and containers', () => {
+    expect(html.indexOf('src="scripts/studio-rail.js"')).toBeGreaterThan(html.indexOf('src="scripts/configurator.js"'));
+    expect(html).toContain('styles/studio-rail.css');
+    expect(html).toContain('id="studioRail"');
+    expect(html).toContain('id="railRing"');
+    expect(html).toContain('id="gdDrum"');
+    expect(html).toContain('id="graphicGrid"'); // the old grid stays as the fallback
+  });
+
+  it('configurator.js skips the gender popup when the rail passes ?gender=', () => {
+    expect(configurator).toMatch(/params\.get\('gender'\)/);
+    expect(configurator).toMatch(/selectGender\(wanted\)/);
+  });
+
+  it('configurator.js tells the wheel when the graphics list changes', () => {
+    expect((configurator.match(/jaifore:designs/g) || []).length).toBeGreaterThanOrEqual(2);
+    expect(rail).toContain("'jaifore:designs'");
+  });
+
+  it('switching garment carries gender and asks before dropping designs', () => {
+    expect(rail).toMatch(/configurator\.html\?product=.*&gender=/);
+    expect(rail).toMatch(/allDesigns\(\)\.length[\s\S]*confirm\(/);
+  });
+
+  it('adding from the wheel goes through the existing addDesign()', () => {
+    expect(rail).toMatch(/addDesign\(g\.image_url/);
+  });
+});

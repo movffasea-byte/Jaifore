@@ -327,8 +327,11 @@ async function init() {
           }
         );
       } else {
-        // No draft at all — completely normal flow.
-        showGenderModal();
+        // No draft at all — completely normal flow. The garment rail passes
+        // ?gender= so switching garments doesn't ask again.
+        const wanted = params.get('gender');
+        if (wanted === 'male' || wanted === 'female') selectGender(wanted);
+        else showGenderModal();
       }
     }
 
@@ -746,9 +749,11 @@ function applyDesignSearch() {
   if (!gdFiltered.length) {
     grid.innerHTML = `<div style="grid-column:1/-1;color:#888;font-size:0.8rem">No designs match "${gdEsc(term)}".</div>`;
     document.getElementById('gdLoadMore').hidden = true;
+    window.dispatchEvent(new Event('jaifore:designs'));
     return;
   }
   renderDesignPage();
+  window.dispatchEvent(new Event('jaifore:designs')); // the graphics drum rebuilds from gdFiltered
 }
 
 async function loadGraphicDesigns() {

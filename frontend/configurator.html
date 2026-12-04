@@ -24,6 +24,7 @@
   <link rel="stylesheet" href="styles/mobile.css"/>
   <link rel="stylesheet" href="styles/services.css"/>
   <link rel="stylesheet" href="styles/configurator.css"/>
+  <link rel="stylesheet" href="styles/studio-rail.css"/>
   <link rel="stylesheet" href="styles/skeleton.css"/>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300..700;1,9..40,400&family=Playfair+Display:ital,wght@0,400..900;1,400..700&display=swap" rel="stylesheet"/>
   <!-- SITE TOUR: shared styling, loaded on every page -->
@@ -178,6 +179,17 @@
     </div>
   </nav>
 
+  <!-- GARMENT RAIL: filled by scripts/studio-rail.js; stays hidden if it cannot load -->
+  <section class="rail-band" id="studioRail" aria-label="Choose a garment" hidden>
+    <div class="rail-rod" aria-hidden="true"></div>
+    <div class="rail-ring" id="railRing" role="list"></div>
+    <div class="rail-ctrl">
+      <button type="button" id="railPrev" aria-label="Previous garment">&#9664;</button>
+      <button type="button" id="railPause" aria-pressed="false">Pause</button>
+      <button type="button" id="railNext" aria-label="Next garment">&#9654;</button>
+    </div>
+  </section>
+
   <!-- STUDIO -->
   <main class="studio">
     <h1 class="sr-only">Design Studio</h1>
@@ -247,6 +259,7 @@
       <div class="panel-section">
         <div class="panel-label">Jaifore Graphic Designs</div>
         <input type="search" class="gd-search" id="gdSearch" placeholder="Search designs…" aria-label="Search designs" autocomplete="off"/>
+        <div class="gd-drum" id="gdDrum" tabindex="0" aria-label="Graphics wheel: scroll, swipe or use the up and down arrow keys" hidden></div>
         <div class="graphic-grid" id="graphicGrid">
           <div class="skel skel-img"></div>
           <div class="skel skel-img"></div>
@@ -334,6 +347,7 @@
   <script src="scripts/header.js"></script>
   <script src="data/cart.js"></script>
   <script src="scripts/configurator.js"></script>
+  <script src="scripts/studio-rail.js"></script>
   <script src="scripts/size-guide.js"></script>
   <script src="scripts/cookie-consent.js"></script>
 
