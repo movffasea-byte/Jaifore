@@ -232,16 +232,19 @@
       go(idx + Math.sign(e.deltaY));
     }, { passive: false });
 
-    let y0 = null, p0 = 0, dragged = false;
+    let y0 = null, p0 = 0, dragged = false, downSlot = null;
     wheel.addEventListener('pointerdown', (e) => {
       y0 = e.clientY; p0 = pos; dragged = false;
+      downSlot = e.target.closest('.gd-slot'); // remembered: capturing the pointer would hide it from click
       wheel.classList.add('drag');
-      try { wheel.setPointerCapture(e.pointerId); } catch { /* ignore */ }
     });
     wheel.addEventListener('pointermove', (e) => {
       if (y0 === null) return;
       const dy = e.clientY - y0;
-      if (Math.abs(dy) > 6) dragged = true;
+      if (Math.abs(dy) > 6 && !dragged) {
+        dragged = true;
+        try { wheel.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+      }
       if (dragged) { pos = Math.max(0, Math.min(list().length - 1, p0 - dy / GAP)); paint(); }
     });
     const endDrag = () => {
@@ -254,7 +257,8 @@
 
     wheel.addEventListener('click', (e) => {
       if (dragged) return;
-      const slot = e.target.closest('.gd-slot');
+      const slot = downSlot || e.target.closest('.gd-slot');
+      downSlot = null;
       if (!slot || !slot.dataset.i) return;
       const i = Number(slot.dataset.i);
       go(i, false);   // centre it, then put it on the garment

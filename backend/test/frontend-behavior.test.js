@@ -257,6 +257,12 @@ describe('Studio garment rail and graphics wheel', () => {
     expect(rail).toMatch(/allDesigns\(\)\.length[\s\S]*confirm\(/);
   });
 
+  it('the wheel does not capture the pointer on press, which would swallow the click on a graphic', () => {
+    const down = rail.match(/addEventListener\('pointerdown'[\s\S]*?\}\);/)[0];
+    expect(down).not.toContain('setPointerCapture');
+    expect(rail).toContain('downSlot');
+  });
+
   it('adding from the wheel goes through the existing addDesign()', () => {
     expect(rail).toMatch(/addDesign\(g\.image_url/);
   });
