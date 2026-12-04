@@ -17,6 +17,7 @@ const DATE_PARAM = /^\d{4}-\d{2}-\d{2}$/;
 const { authenticate, requireAdmin } = require('../middleware');
 const Sentry = require('@sentry/node');
 const stripe = require('../stripeClient');
+const { cacheInvalidate } = require('../redis');
 const { sendOrderStatusUpdate, sendRefundNotification, sendAdminRefundAlert } = require('../mailer');
 
 // ── OLD FLUTTERWAVE ENDPOINT — RETIRED ────────────────
@@ -154,17 +155,66 @@ router.get('/:id/timeline', authenticate, async (req, res) => {
   } catch (err) { serverError(res, err, 'orders'); }
 });
 
+// What a cancelled order took out of stock goes back in (orders.stock_taken, set
+// by the Stripe webhook). Runs on the caller's transaction client. Returns the
+// product ids that changed.
+async function restockOrder(client, order) {
+  const taken = order.stock_taken || {};
+  const ids = Object.keys(taken).map(Number).filter(Number.isInteger).sort((a, b) => a - b);
+  const changed = [];
+  for (const id of ids) {
+    const qty = Math.floor(Number(taken[id]));
+    if (!(qty > 0)) continue;
+    const r = await client.query(
+      `UPDATE products SET stock = COALESCE(stock, 0) + $1, in_stock = true
+        WHERE id = $2 AND stock IS NOT NULL RETURNING id`,
+      [qty, id]
+    );
+    if (r.rows.length) changed.push(id);
+  }
+  return changed;
+}
+
+const ORDER_STATUSES = ['processing', 'shipped', 'delivered', 'cancelled'];
+
 // ── PUT update order status (admin only) ─────────────
 router.put('/:id/status', authenticate, requireAdmin, async (req, res) => {
   const { status } = req.body;
   if (!status) return res.status(400).json({ error: 'Status is required.' });
+  if (!ORDER_STATUSES.includes(status)) {
+    return res.status(400).json({ error: `Status must be one of: ${ORDER_STATUSES.join(', ')}.` });
+  }
+  const client = await pool.connect();
+  let order;
+  let restocked = [];
   try {
-    const result = await pool.query(
-      `UPDATE orders SET status=$1 WHERE id=$2 RETURNING *`,
-      [status, req.params.id]
-    );
-    if (!result.rows.length) return res.status(404).json({ error: 'Order not found.' });
-    const order = result.rows[0];
+    await client.query('BEGIN');
+    // Lock the order so two cancels can't both put the stock back.
+    const current = await client.query('SELECT * FROM orders WHERE id=$1 FOR UPDATE', [req.params.id]);
+    if (!current.rows.length) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Order not found.' });
+    }
+    if (current.rows[0].status === 'cancelled') {
+      await client.query('ROLLBACK');
+      if (status === 'cancelled') return res.json(current.rows[0]); // already done: nothing to repeat
+      return res.status(409).json({ error: 'This order is cancelled and can’t be changed.' });
+    }
+    const result = await client.query(`UPDATE orders SET status=$1 WHERE id=$2 RETURNING *`, [status, req.params.id]);
+    order = result.rows[0];
+    if (status === 'cancelled') restocked = await restockOrder(client, order);
+    await client.query('COMMIT');
+  } catch (err) {
+    try { await client.query('ROLLBACK'); } catch { /* already rolled back */ }
+    return serverError(res, err, 'orders');
+  } finally {
+    client.release();
+  }
+  try {
+    if (restocked.length) {
+      for (const id of restocked) await cacheInvalidate(`products:single:${id}`);
+      await cacheInvalidate('products:list:*');
+    }
 
     // item 15 — record this transition (non-blocking — the status update
     // itself already succeeded; a logging failure must never be reported

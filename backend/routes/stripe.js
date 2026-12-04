@@ -437,9 +437,11 @@ function mapShipping(session, contact) {
 // Reduces stock for apparel (the only category with a stock count). Runs on the
 // order's transaction client, so a failure here rolls the order back and Stripe
 // retries the webhook. Returns the products that just crossed the low-stock
-// threshold; the caller alerts on them after COMMIT.
+// threshold, and what was really taken per product ({ id: qty }, capped at the
+// stock that existed) so a cancelled order can put back exactly that.
 async function decrementStock(client, items) {
   const lowStock = [];
+  const taken = {};
   for (const item of items) {
     const productId = item.id;
     const qty = Number(item.qty) || 1;
@@ -463,9 +465,11 @@ async function decrementStock(client, items) {
       const crossed = oldStock !== null && oldStock !== undefined &&
         oldStock > LOW_STOCK_THRESHOLD && product.stock <= LOW_STOCK_THRESHOLD;
       if (crossed) lowStock.push(product);
+      const took = (Number(oldStock) || 0) - (Number(product.stock) || 0);
+      if (took > 0) taken[productId] = (taken[productId] || 0) + took;
     }
   }
-  return lowStock;
+  return { lowStock, taken };
 }
 
 // After COMMIT: drop cached product data and send any low-stock alerts.
@@ -565,7 +569,9 @@ async function fulfillSession(session) {
        VALUES ($1, $2, $3, $4, 'success', 'stripe')`,
       [order.id, order.user_id, order.total, order.stripe_payment_intent_id || session.id]
     );
-    lowStock = await decrementStock(client, pending.items || []);
+    const decremented = await decrementStock(client, pending.items || []);
+    lowStock = decremented.lowStock;
+    await client.query('UPDATE orders SET stock_taken = $1 WHERE id = $2', [JSON.stringify(decremented.taken), order.id]);
 
     await client.query('DELETE FROM cart_items WHERE user_id = $1', [pending.user_id]);
     await client.query('DELETE FROM pending_checkouts WHERE session_id = $1', [session.id]);

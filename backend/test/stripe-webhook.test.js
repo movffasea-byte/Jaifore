@@ -250,6 +250,14 @@ describe('webhookHandler — payment record and stock commit with the order', ()
     expect(sendLowStockAlert).toHaveBeenCalledWith(expect.objectContaining({ id: 5 }));
   });
 
+  it('saves what the order really took from stock (6 before, 4 after = 2) on the order', async () => {
+    mockStripe.webhooks.constructEvent.mockReturnValue(paidEvent());
+    scriptClient();
+    await webhookHandler(req, mockRes());
+    const save = mockClient.query.mock.calls.find(c => String(c[0]).includes('SET stock_taken'));
+    expect(save[1][0]).toBe(JSON.stringify({ 5: 2 }));
+  });
+
   it.each([
     ['the payment record', 'INSERT INTO transactions'],
     ['the stock update', 'UPDATE products'],

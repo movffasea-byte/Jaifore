@@ -913,12 +913,23 @@ async function refundOrder(id, total, currency = 'USD') {
 }
 
 async function updateOrderStatus(id, status) {
+  if (status === 'cancelled' && !confirm('Cancel this order? Stock it took goes back on the shelf, and a cancelled order can\u2019t be reopened. Cancelling does not refund the customer: use Refund for that.')) {
+    loadOrders();
+    return;
+  }
   try {
-    await fetch(`${API}/api/orders/${id}/status`, {
+    const res = await fetch(`${API}/api/orders/${id}/status`, {
       method: 'PUT',
       headers: authHeaders(),
       body: JSON.stringify({ status })
     });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      alert(data.error || 'Could not change the status.');
+      loadOrders();
+    } else if (status === 'cancelled') {
+      loadOrders();
+    }
   } catch (err) { console.error('Update status error:', err); }
 }
 
