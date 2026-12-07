@@ -9,7 +9,8 @@ const crypto = require('crypto');
 const Sentry = require('@sentry/node');
 const { pool } = require('./database');
 const { authenticate } = require('./middleware');
-const { cacheGet, cacheSet, cacheInvalidate, cacheIncr } = require('./redis');
+const redisStore = require('./redis');
+const { cacheGet, cacheSet, cacheInvalidate, cacheIncr } = redisStore;
 const { generateOTP, sendOTPEmail, sendAdminNotification, sendWelcomeEmail, sendPasswordResetEmail } = require('./mailer');
 
 const router = express.Router();
@@ -67,8 +68,17 @@ const FRONTEND_RESET_URL = process.env.FRONTEND_URL
   ? `${process.env.FRONTEND_URL}/reset-password.html`
   : 'https://jaifore.org/reset-password.html';
 
+// Sign-up codes and reset links live in Redis. Without it, a code would be
+// emailed that can never be verified, so say so up front.
+function needsRedis(req, res, next) {
+  if (redisStore.redis && redisStore.redis.status !== 'ready') {
+    return res.status(503).json({ error: 'This is temporarily unavailable. Please try again in a few minutes.' });
+  }
+  next();
+}
+
 // REGISTER — Step 1
-router.post('/register', async (req, res) => {
+router.post('/register', needsRedis, async (req, res) => {
   const { email, password } = req.body;
   if (!req.body.name || !email || !password) return res.status(400).json({ error: 'Name, email and password are required.' });
   const name = cleanName(req.body.name);
@@ -94,7 +104,7 @@ function otpMatches(expected, given) {
 }
 
 // VERIFY OTP — Step 2
-router.post('/verify-otp', async (req, res) => {
+router.post('/verify-otp', needsRedis, async (req, res) => {
   const { email, otp } = req.body;
   if (!email || !otp) return res.status(400).json({ error: 'Email and OTP are required.' });
   const key = email.toLowerCase().trim();
@@ -138,7 +148,7 @@ router.post('/verify-otp', async (req, res) => {
 });
 
 // RESEND OTP
-router.post('/resend-otp', async (req, res) => {
+router.post('/resend-otp', needsRedis, async (req, res) => {
   const key = req.body.email?.toLowerCase().trim();
   const pending = key ? await cacheGet(otpKey(key)) : null;
   if (!pending) return res.status(400).json({ error: 'No pending registration. Please register again.' });
@@ -231,7 +241,7 @@ router.put('/update-profile', authenticate, async (req, res) => {
 // exists — this prevents the endpoint from being usable to check which
 // emails have accounts (a common account-enumeration issue with reset
 // flows that reply differently for "not found" vs "sent").
-router.post('/forgot-password', async (req, res) => {
+router.post('/forgot-password', needsRedis, async (req, res) => {
   const email = req.body.email?.toLowerCase().trim();
   if (!email) return res.status(400).json({ error: 'Email is required.' });
 
@@ -265,7 +275,7 @@ router.post('/forgot-password', async (req, res) => {
 // So reset-password.html can immediately show "this link is invalid or
 // expired" instead of only finding out after the user fills in a new
 // password and submits.
-router.get('/verify-reset-token/:token', async (req, res) => {
+router.get('/verify-reset-token/:token', needsRedis, async (req, res) => {
   try {
     const data = await cacheGet(`reset:${req.params.token}`);
     if (!data) return res.status(400).json({ valid: false, error: 'This reset link is invalid or has expired.' });
@@ -277,7 +287,7 @@ router.get('/verify-reset-token/:token', async (req, res) => {
 });
 
 // ── RESET PASSWORD — actually set the new password ────────────────────
-router.post('/reset-password', async (req, res) => {
+router.post('/reset-password', needsRedis, async (req, res) => {
   const { token, newPassword } = req.body;
   if (!token || !newPassword) return res.status(400).json({ error: 'Token and new password are required.' });
   if (newPassword.length < 8) return res.status(400).json({ error: 'Password must be at least 8 characters.' });

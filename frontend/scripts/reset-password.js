@@ -41,7 +41,8 @@ async function verifyToken() {
     const res = await fetch(`${API}/api/auth/verify-reset-token/${token}`);
     const data = await res.json();
 
-    if (!res.ok || !data.valid) {
+    // 503 = temporarily unavailable, not a bad link: show the form; submitting reports it.
+    if (res.status !== 503 && (!res.ok || !data.valid)) {
       showSection('invalid-section');
       return;
     }

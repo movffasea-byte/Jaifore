@@ -450,3 +450,22 @@ describe('PUT /api/auth/update-profile', () => {
   });
 });
 
+
+describe('when Redis is down', () => {
+  const redisModule = require('../redis');
+  beforeEach(() => { redisModule.redis = { status: 'reconnecting' }; });
+  afterEach(() => { delete redisModule.redis; });
+
+  it.each([
+    ['post', '/register'],
+    ['post', '/verify-otp'],
+    ['post', '/resend-otp'],
+    ['post', '/forgot-password'],
+    ['get', '/verify-reset-token/abc'],
+    ['post', '/reset-password'],
+  ])('%s %s says so instead of failing confusingly', async (method, path) => {
+    const res = await request(app)[method](`/api/auth${path}`).send({ email: 'a@b.com' });
+    expect(res.status).toBe(503);
+    expect(res.body.error).toMatch(/try again in a few minutes/);
+  });
+});
