@@ -48,4 +48,12 @@ describe('PUT /api/print-pricing/:id', () => {
     expect((await request(app).put('/api/print-pricing/1').send({ price: '20.00' })).status).toBe(200);
     expect(mockQuery).toHaveBeenCalledTimes(2);
   });
+
+  it('clears cached products too, since they carry print prices', async () => {
+    const { cacheInvalidate } = require('../redis');
+    await request(app).put('/api/print-pricing/1').send({ price: 12.5 });
+    for (const key of ['print-pricing:list', 'products:list:*', 'products:single:*']) {
+      expect(cacheInvalidate).toHaveBeenCalledWith(key);
+    }
+  });
 });

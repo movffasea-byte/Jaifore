@@ -42,8 +42,11 @@ router.put('/:id', authenticate, requireAdmin, async (req, res) => {
     );
     if (!result.rows.length) return res.status(404).json({ error: 'Price not found.' });
 
-    // Pricing changed — clear the cached list so the new price shows immediately
+    // Pricing changed — clear the cached list so the new price shows immediately.
+    // Cached products embed print prices, so they go too.
     await cacheInvalidate(CACHE_KEY);
+    await cacheInvalidate('products:list:*');
+    await cacheInvalidate('products:single:*');
 
     res.json(result.rows[0]);
   } catch (err) { serverError(res, err, 'print-pricing'); }
