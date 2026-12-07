@@ -621,3 +621,16 @@
   color: var(--purple);
 }
 .order-eta[hidden] { display: none; }
+
+/* Refunds: shown next to the order status, which a refund doesn't change */
+.status-refunded { background: var(--status-cancelled-bg); color: var(--danger); border: 1px solid #e53e3e44; }
+.order-card .status-refunded { display: table; margin: 0.35rem 0 0 auto; }
+.order-modal-refund-row {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--danger);
+}
+.order-modal-refund-row[hidden] { display: none; }

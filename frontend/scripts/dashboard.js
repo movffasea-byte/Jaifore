@@ -113,12 +113,21 @@ async function loadOrders() {
         <div style="text-align:right">
           <div class="order-total">${formatPrice(o.total)}</div>
           <div class="order-status status-${o.status}">${o.status}</div>
+          ${refundInfo(o) ? `<div class="order-status status-refunded">${refundInfo(o).label}</div>` : ''}
         </div>`;
       list.appendChild(card);
     });
   } catch (err) {
     showError(list, friendlyError(err), loadOrders);
   }
+}
+
+// ── REFUNDS ───────────────────────────────────────────
+// A refund changes payment_status, not the order status, so it needs its own label.
+function refundInfo(o) {
+  if (o.payment_status !== 'refunded' && o.payment_status !== 'partially_refunded') return null;
+  const full = o.payment_status === 'refunded';
+  return { full, label: full ? 'Refunded' : 'Partially refunded', amount: Number(o.refunded_amount) || 0 };
 }
 
 // ── DELIVERY ESTIMATE ─────────────────────────────────
@@ -132,10 +141,11 @@ function formatDay(value) {
   });
 }
 
-// "Arriving Fri, Nov 27 – Wed, Dec 2 · Standard", or '' for finished orders and
-// orders placed before delivery estimates existed.
+// "Arriving Fri, Nov 27 – Wed, Dec 2 · Standard", or '' for finished or fully
+// refunded orders and orders placed before delivery estimates existed.
 function deliveryText(o) {
   if (!o.est_delivery_min || !o.est_delivery_max || o.status === 'delivered' || o.status === 'cancelled') return '';
+  if (o.payment_status === 'refunded') return '';
   const from = formatDay(o.est_delivery_min);
   const to   = formatDay(o.est_delivery_max);
   const method = DELIVERY_NAMES[o.shipping_method];
@@ -257,6 +267,10 @@ function openOrderDetail(orderId) {
     : `<p class="order-modal-empty">No item details available for this order.</p>`;
 
   document.getElementById('orderModalTotal').textContent = formatPrice(order.total);
+  const refund = refundInfo(order);
+  document.getElementById('orderModalRefund').hidden = !refund;
+  document.getElementById('orderModalRefundLabel').textContent = refund ? refund.label : '';
+  document.getElementById('orderModalRefundAmount').textContent = refund ? formatPrice(refund.amount) : '';
   document.getElementById('orderModal').classList.remove('hidden');
 
   // item 15 — fetch and render the status timeline separately from the

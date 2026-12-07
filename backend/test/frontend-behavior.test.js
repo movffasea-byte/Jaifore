@@ -23,6 +23,24 @@ function loadFunction(file, name) {
   return vm.runInNewContext(`(${m[0]})`);
 }
 
+describe('dashboard refunds (refundInfo)', () => {
+  const refundInfo = loadFunction('scripts/dashboard.js', 'refundInfo');
+
+  it('labels a full refund with its amount', () => {
+    expect(refundInfo({ payment_status: 'refunded', refunded_amount: '25.00' }))
+      .toMatchObject({ label: 'Refunded', full: true, amount: 25 });
+  });
+
+  it('labels a partial refund', () => {
+    expect(refundInfo({ payment_status: 'partially_refunded', refunded_amount: '5.50' }))
+      .toMatchObject({ label: 'Partially refunded', full: false, amount: 5.5 });
+  });
+
+  it('says nothing on a paid order', () => {
+    expect(refundInfo({ payment_status: 'paid', refunded_amount: '0.00' })).toBeNull();
+  });
+});
+
 describe('checkout item pictures (isImageSrc)', () => {
   const isImageSrc = loadFunction('scripts/checkout.js', 'isImageSrc');
 
