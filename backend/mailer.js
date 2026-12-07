@@ -13,13 +13,14 @@ const resend = new Resend(process.env.RESEND_API_KEY);
 // account owner. Set MAIL_FROM_ADDRESS to an address on a verified domain so
 // customers actually receive mail.
 const MAIL_FROM_ADDRESS = process.env.MAIL_FROM_ADDRESS || 'onboarding@resend.dev';
-const sender = (name) => `${name} <${MAIL_FROM_ADDRESS}>`;
+const MAIL_FROM = `Jai'fore Studio <${MAIL_FROM_ADDRESS}>`;
+const MAIL_REPLY_TO = 'hello@jaifore.org';
 
 // The Resend SDK does not throw on failure: it resolves { data, error }.
 // Every caller expects a failed send to reject (they log it and report it to
 // Sentry), so turn an error result into a thrown one here.
 async function deliver(payload) {
-  const { data, error } = await resend.emails.send(payload);
+  const { data, error } = await resend.emails.send({ replyTo: MAIL_REPLY_TO, ...payload });
   if (error) {
     const err = new Error(`Resend ${error.name || 'error'}: ${error.message}`);
     err.resend = error;
@@ -71,7 +72,7 @@ function formatItems(items, currency) {
 /* ── 1. OTP EMAIL ── */
 async function sendOTPEmail(toEmail, name, otp) {
   await deliver({
-    from: sender('Jaifore Studio'),
+    from: MAIL_FROM,
     to: toEmail,
     subject: `Your Jai'fore verification code: ${otp}`,
     html: `<!DOCTYPE html><html><body style="margin:0;padding:0;background:#f5f0e8;font-family:'Helvetica Neue',Arial,sans-serif;">
@@ -101,7 +102,7 @@ async function sendOTPEmail(toEmail, name, otp) {
 /* ── 2. ADMIN NEW USER NOTIFICATION ── */
 async function sendAdminNotification(newUser) {
   await deliver({
-    from: sender('Jaifore Media'),
+    from: MAIL_FROM,
     to: process.env.ADMIN_EMAIL,
     subject: `New Registration — ${newUser.name}`,
     html: `<!DOCTYPE html><html><body style="margin:0;padding:0;background:#0a0a0f;font-family:'Helvetica Neue',Arial,sans-serif;">
@@ -152,7 +153,7 @@ async function sendOrderConfirmation(toEmail, name, order) {
   const orderId  = String(order.id).padStart(5, '0');
 
   await deliver({
-    from: sender("Jai'fore Studio"),
+    from: MAIL_FROM,
     to: toEmail,
     subject: `Order Confirmed — #JF${orderId}`,
     html: `<!DOCTYPE html><html><body style="margin:0;padding:0;background:#f5f0e8;font-family:'Helvetica Neue',Arial,sans-serif;">
@@ -261,7 +262,7 @@ async function sendAdminOrderAlert(order, customerName, customerEmail) {
     : '—';
 
   await deliver({
-    from: sender('Jaifore Media'),
+    from: MAIL_FROM,
     to: process.env.ADMIN_EMAIL,
     subject: `New Order #JF${orderId} — ${formatCurrency(order.total, currency)}`,
     html: `<!DOCTYPE html><html><body style="margin:0;padding:0;background:#0a0a0f;font-family:'Helvetica Neue',Arial,sans-serif;">
@@ -325,7 +326,7 @@ async function sendAdminOrderAlert(order, customerName, customerEmail) {
 /* ── 5. WELCOME EMAIL (post-verification) ── */
 async function sendWelcomeEmail(toEmail, name) {
   await deliver({
-    from: sender("Jai'fore Studio"),
+    from: MAIL_FROM,
     to: toEmail,
     subject: `Welcome to Jai'fore, ${name.split(' ')[0]}`,
     html: `<!DOCTYPE html><html><body style="margin:0;padding:0;background:#f5f0e8;font-family:'Helvetica Neue',Arial,sans-serif;">
@@ -383,7 +384,7 @@ async function sendWelcomeEmail(toEmail, name) {
 /* ── PASSWORD RESET EMAIL ── */
 async function sendPasswordResetEmail(toEmail, name, resetLink) {
   await deliver({
-    from: sender("Jai'fore Studio"),
+    from: MAIL_FROM,
     to: toEmail,
     subject: `Reset your Jai'fore password`,
     html: `<!DOCTYPE html><html><body style="margin:0;padding:0;background:#f5f0e8;font-family:'Helvetica Neue',Arial,sans-serif;">
@@ -423,7 +424,7 @@ async function sendOrderStatusUpdate(toEmail, name, order, newStatus) {
   const cfg = STATUS_CONFIG[newStatus] || { label: newStatus, color: '#4a2d7a', message: `Your order status has been updated to "${newStatus}".` };
 
   await deliver({
-    from: sender("Jai'fore Studio"),
+    from: MAIL_FROM,
     to: toEmail,
     subject: `Order #JF${orderId} — ${cfg.label}`,
     html: `<!DOCTYPE html><html><body style="margin:0;padding:0;background:#f5f0e8;font-family:'Helvetica Neue',Arial,sans-serif;">
@@ -480,7 +481,7 @@ async function sendRefundNotification(toEmail, name, order, refundAmount) {
   const amount   = refundAmount != null ? refundAmount : order.total;
 
   await deliver({
-    from: sender("Jai'fore Studio"),
+    from: MAIL_FROM,
     to: toEmail,
     subject: `Refund Issued — #JF${orderId}`,
     html: `<!DOCTYPE html><html><body style="margin:0;padding:0;background:#f5f0e8;font-family:'Helvetica Neue',Arial,sans-serif;">
@@ -544,7 +545,7 @@ async function sendAdminRefundAlert(order, customerName, customerEmail, refundAm
   const amount   = refundAmount != null ? refundAmount : order.total;
 
   await deliver({
-    from: sender('Jaifore Media'),
+    from: MAIL_FROM,
     to: process.env.ADMIN_EMAIL,
     subject: `Refund Processed — #JF${orderId} — ${formatCurrency(amount, currency)}`,
     html: `<!DOCTYPE html><html><body style="margin:0;padding:0;background:#0a0a0f;font-family:'Helvetica Neue',Arial,sans-serif;">
@@ -601,7 +602,7 @@ async function sendLowStockAlert(product) {
   const badgeColor = (product.stock === 0) ? '#a13a3a' : '#c98a2e';
 
   await deliver({
-    from: sender('Jaifore Media'),
+    from: MAIL_FROM,
     to: process.env.ADMIN_EMAIL,
     subject: `Low Stock — ${product.name} (${stockLabel})`,
     html: `<!DOCTYPE html><html><body style="margin:0;padding:0;background:#0a0a0f;font-family:'Helvetica Neue',Arial,sans-serif;">

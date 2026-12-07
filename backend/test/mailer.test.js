@@ -28,7 +28,19 @@ beforeEach(() => mockSend.mockClear());
 describe('sender', () => {
   test('uses MAIL_FROM_ADDRESS, not the Resend test address', async () => {
     await sendOTPEmail('a@b.com', 'Ada', '1234');
-    expect(lastEmail().from).toBe('Jaifore Studio <orders@jaifore.test>');
+    expect(lastEmail().from).toBe("Jai'fore Studio <orders@jaifore.test>");
+  });
+
+  test('every kind of email has the same sender name and replies go to hello@', async () => {
+    await sendOTPEmail('a@b.com', 'Ada', '1234');
+    await sendAdminNotification({ name: 'Ada', email: 'a@b.com' });
+    await sendOrderConfirmation('a@b.com', 'Ada', order());
+    await sendAdminOrderAlert(order(), 'Ada', 'a@b.com');
+
+    for (const [email] of mockSend.mock.calls) {
+      expect(email.from).toBe("Jai'fore Studio <orders@jaifore.test>");
+      expect(email.replyTo).toBe('hello@jaifore.org');
+    }
   });
 });
 
