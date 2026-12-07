@@ -83,7 +83,7 @@ router.get('/revenue/summary', authenticate, requireAdmin, async (req, res) => {
       `SELECT
          date_trunc($1, ${sqlLocal('created_at')}) AS period,
          COUNT(*)::int AS order_count,
-         SUM(total)::float AS revenue
+         SUM(total - refunded_amount)::float AS revenue
        FROM orders
        WHERE ${REVENUE_FILTER}
          AND created_at >= NOW() - $2::interval
@@ -109,10 +109,10 @@ router.get('/revenue/quick-totals', authenticate, requireAdmin, async (req, res)
   try {
     const result = await pool.query(`
       SELECT
-        COALESCE(SUM(total) FILTER (WHERE ${sqlLocal('created_at')} >= date_trunc('day', ${sqlNowLocal()})), 0)::float   AS today,
-        COALESCE(SUM(total) FILTER (WHERE ${sqlLocal('created_at')} >= date_trunc('week', ${sqlNowLocal()})), 0)::float   AS this_week,
-        COALESCE(SUM(total) FILTER (WHERE ${sqlLocal('created_at')} >= date_trunc('month', ${sqlNowLocal()})), 0)::float  AS this_month,
-        COALESCE(SUM(total), 0)::float AS all_time
+        COALESCE(SUM(total - refunded_amount) FILTER (WHERE ${sqlLocal('created_at')} >= date_trunc('day', ${sqlNowLocal()})), 0)::float   AS today,
+        COALESCE(SUM(total - refunded_amount) FILTER (WHERE ${sqlLocal('created_at')} >= date_trunc('week', ${sqlNowLocal()})), 0)::float   AS this_week,
+        COALESCE(SUM(total - refunded_amount) FILTER (WHERE ${sqlLocal('created_at')} >= date_trunc('month', ${sqlNowLocal()})), 0)::float  AS this_month,
+        COALESCE(SUM(total - refunded_amount), 0)::float AS all_time
       FROM orders
       WHERE ${REVENUE_FILTER}
     `);

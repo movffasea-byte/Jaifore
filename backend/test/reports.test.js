@@ -139,3 +139,13 @@ describe('business zone in SQL', () => {
     delete process.env.BUSINESS_TIMEZONE;
   });
 });
+
+describe('revenue figures take refunds off', () => {
+  it.each(['/api/orders/revenue/summary', '/api/orders/revenue/quick-totals'])('%s sums total minus refunded_amount', async (url) => {
+    mockQuery.mockResolvedValueOnce({ rows: [] });
+    await orders().get(url);
+    const [sql] = mockQuery.mock.calls[0];
+    expect(sql).toMatch(/SUM\(total - refunded_amount\)/);
+    expect(sql).not.toMatch(/SUM\(total\)/);
+  });
+});
