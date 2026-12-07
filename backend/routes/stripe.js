@@ -27,7 +27,7 @@ const { pool } = require('../database');
 const { authenticate } = require('../middleware');
 const { cacheInvalidate, redis } = require('../redis');
 const stripe = require('../stripeClient');
-const { sendOrderConfirmation, sendAdminOrderAlert, sendLowStockAlert } = require('../mailer');
+const { sendOrderConfirmation, sendAdminOrderAlert, sendLowStockAlert, sendAdminDisputeAlert } = require('../mailer');
 const { sendAdminPush } = require('../push');
 const {
   FREE_SHIPPING_THRESHOLD_CENTS, SHIPPING_FEE_CENTS, DEFAULT_OPTION_ID,
@@ -624,6 +624,23 @@ async function fulfillSession(session) {
   }
 }
 
+// Refunds made in Stripe's dashboard. amount_refunded is the charge's running
+// total, and it only ever raises ours, so repeated or late events are harmless.
+async function recordRefund(charge) {
+  if (!charge.payment_intent) return;
+  await pool.query(
+    `UPDATE orders SET refunded_amount = $1,
+            payment_status = CASE WHEN $1 >= total THEN 'refunded' ELSE 'partially_refunded' END
+      WHERE stripe_payment_intent_id = $2 AND refunded_amount < $1`,
+    [(charge.amount_refunded / 100).toFixed(2), charge.payment_intent]
+  );
+}
+
+async function alertDispute(dispute) {
+  const { rows } = await pool.query('SELECT * FROM orders WHERE stripe_payment_intent_id = $1', [dispute.payment_intent]);
+  await sendAdminDisputeAlert(dispute, rows[0]);
+}
+
 // ── WEBHOOK ──────────────────────────────────────────
 // Registered separately in expressApp.js with express.raw() — see the note at the top.
 async function webhookHandler(req, res) {
@@ -645,6 +662,10 @@ async function webhookHandler(req, res) {
       if (session.payment_status === 'paid') {
         await fulfillSession(session);
       }
+    } else if (event.type === 'charge.refunded') {
+      await recordRefund(event.data.object);
+    } else if (event.type === 'charge.dispute.created') {
+      await alertDispute(event.data.object);
     }
     res.json({ received: true });
   } catch (err) {

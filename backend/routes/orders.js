@@ -256,6 +256,9 @@ router.put('/:id/status', authenticate, requireAdmin, async (req, res) => {
 // ── POST initiate refund (admin only) — through Stripe ─
 // Body: { amount, comments } — both optional. Omitting amount refunds the
 // full order total. Only orders paid through Stripe can be refunded here.
+// Stripe refunds already answered here, for when the webhook records one first.
+const answeredRefunds = new Set();
+
 router.post('/:id/refund', authenticate, requireAdmin, async (req, res) => {
   if (!stripe) return res.status(503).json({ error: 'Stripe is not configured on the server.' });
 
@@ -313,10 +316,18 @@ router.post('/:id/refund', authenticate, requireAdmin, async (req, res) => {
       [isFullRefund ? 'refunded' : 'partially_refunded',
         ((refundedCents + requestedCents) / 100).toFixed(2), order.id, (refundedCents / 100).toFixed(2)]
     );
-    if (!updated.rows.length) {
+    let refundedOrder = updated.rows[0];
+    // Stripe's charge.refunded webhook can beat us to the row. That is still this
+    // request's refund; a double click is not.
+    if (!refundedOrder && !answeredRefunds.has(refund.id)) {
+      const { rows } = await pool.query('SELECT * FROM orders WHERE id = $1', [order.id]);
+      const recordedCents = Math.round(Number(rows[0]?.refunded_amount || 0) * 100);
+      if (!answeredRefunds.has(refund.id) && recordedCents >= refundedCents + requestedCents) refundedOrder = rows[0];
+    }
+    if (!refundedOrder) {
       return res.status(409).json({ error: 'This refund was already recorded. Reload the orders list.' });
     }
-    const refundedOrder = updated.rows[0];
+    answeredRefunds.add(refund.id);
 
     // Refund emails (non-blocking — a failed email must never undo or block
     // the refund Stripe already processed).

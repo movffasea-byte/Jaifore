@@ -201,10 +201,29 @@ describe('POST /api/orders/:id/refund — repeat and partial refunds', () => {
   it('records nothing and sends no emails when another request already recorded the refund', async () => {
     mockPool.query
       .mockResolvedValueOnce({ rows: [ORDER] })
-      .mockResolvedValueOnce({ rows: [] }); // compare-and-set lost
+      .mockResolvedValueOnce({ rows: [] })  // compare-and-set lost
+      .mockResolvedValueOnce({ rows: [ORDER] }); // nothing else recorded it
     const res = await refundReq();
     expect(res.status).toBe(409);
     expect(sendRefundNotification).not.toHaveBeenCalled();
     expect(sendAdminRefundAlert).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /api/orders/:id/refund — Stripe webhook records it first', () => {
+  it('still succeeds, and a double click does not email twice', async () => {
+    mockStripe.refunds.create.mockResolvedValue({ id: 're_webhook_first', status: 'succeeded', amount: 5000 });
+    mockPool.query
+      .mockResolvedValueOnce({ rows: [ORDER] })
+      .mockResolvedValueOnce({ rows: [] })   // compare-and-set lost to the webhook
+      .mockResolvedValueOnce({ rows: [{ ...ORDER, payment_status: 'refunded', refunded_amount: '50.00' }] })
+      .mockResolvedValueOnce({ rows: [{ name: 'Ada', email: 'ada@test.dev' }] });
+    const res = await refundReq();
+    expect(res.status).toBe(200);
+    expect(sendRefundNotification).toHaveBeenCalledTimes(1);
+
+    mockPool.query.mockResolvedValueOnce({ rows: [ORDER] }).mockResolvedValueOnce({ rows: [] });
+    expect((await refundReq()).status).toBe(409);
+    expect(sendRefundNotification).toHaveBeenCalledTimes(1);
   });
 });

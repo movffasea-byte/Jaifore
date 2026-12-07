@@ -10,7 +10,7 @@ process.env.MAIL_FROM_ADDRESS = 'orders@jaifore.test';
 const mockSend = jest.fn().mockResolvedValue({ id: 'em_1' });
 jest.mock('resend', () => ({ Resend: jest.fn(() => ({ emails: { send: mockSend } })) }));
 
-const { sendOrderConfirmation, sendAdminOrderAlert, sendOTPEmail, generateOTP, sendAdminNotification, sendWelcomeEmail, sendPasswordResetEmail, sendOrderStatusUpdate, sendRefundNotification, sendAdminRefundAlert } = require('../mailer');
+const { sendOrderConfirmation, sendAdminOrderAlert, sendOTPEmail, generateOTP, sendAdminNotification, sendWelcomeEmail, sendPasswordResetEmail, sendOrderStatusUpdate, sendRefundNotification, sendAdminRefundAlert, sendAdminDisputeAlert } = require('../mailer');
 const { formatDateTime, formatDate } = require('../businessTime');
 
 const order = (extra = {}) => ({
@@ -169,5 +169,15 @@ describe('customer text is escaped in every email', () => {
     const { html } = lastEmail();
     expect(html).not.toContain('<img');
     expect(html).toContain('&lt;img'); // welcome uses only the first word
+  });
+});
+
+describe('dispute alert', () => {
+  test('names the order, amount and reply deadline', async () => {
+    const due = Date.UTC(2026, 11, 20, 18) / 1000;
+    await sendAdminDisputeAlert({ amount: 5500, reason: 'fraudulent', evidence_details: { due_by: due } }, order());
+    expect(lastEmail().subject).toContain('#JF00042');
+    expect(lastEmail().subject).toContain('$55.00');
+    expect(lastEmail().html).toContain('December 20, 2026');
   });
 });

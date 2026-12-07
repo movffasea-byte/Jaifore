@@ -640,4 +640,21 @@ async function sendLowStockAlert(product) {
   });
 }
 
-module.exports = { generateOTP, sendOTPEmail, sendAdminNotification, sendOrderConfirmation, sendAdminOrderAlert, sendWelcomeEmail, sendOrderStatusUpdate, sendRefundNotification, sendAdminRefundAlert, sendLowStockAlert, sendPasswordResetEmail};
+/* ── DISPUTE ALERT (admin) ── */
+async function sendAdminDisputeAlert(dispute, order) {
+  const ref = order ? `#JF${String(order.id).padStart(5, '0')}` : 'no matching order';
+  const amount = formatCurrency(dispute.amount / 100);
+  const due = dispute.evidence_details?.due_by;
+
+  await deliver({
+    from: MAIL_FROM,
+    to: process.env.ADMIN_EMAIL,
+    subject: `Payment disputed — ${ref} — ${amount}`,
+    html: `<p>A customer's bank has opened a dispute.</p>
+      <p>Order: ${ref}<br>Amount: ${amount}<br>Reason: ${escapeMailHtml(dispute.reason || 'not given')}<br>
+      Reply by: ${due ? formatDate(new Date(due * 1000)) : 'see Stripe'}</p>
+      <p>Answer it in the Stripe dashboard, under Disputes. A dispute with no reply is lost.</p>`
+  });
+}
+
+module.exports = { sendAdminDisputeAlert, generateOTP, sendOTPEmail, sendAdminNotification, sendOrderConfirmation, sendAdminOrderAlert, sendWelcomeEmail, sendOrderStatusUpdate, sendRefundNotification, sendAdminRefundAlert, sendLowStockAlert, sendPasswordResetEmail};

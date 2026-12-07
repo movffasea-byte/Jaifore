@@ -21,6 +21,7 @@ jest.mock('../mailer', () => ({
   sendOrderConfirmation: jest.fn().mockResolvedValue(),
   sendAdminOrderAlert: jest.fn().mockResolvedValue(),
   sendLowStockAlert: jest.fn().mockResolvedValue(),
+  sendAdminDisputeAlert: jest.fn().mockResolvedValue(),
 }));
 
 const { webhookHandler } = require('../routes/stripe');
@@ -295,5 +296,37 @@ describe('GET /session-status — what the Purchase ad event is built from', () 
     mockPool.query.mockResolvedValueOnce({ rows: [] });
     const res = await request(app).get('/session-status?session_id=cs_1');
     expect(res.body).toEqual({ status: 'pending' });
+  });
+});
+
+describe('webhookHandler — refunds and disputes', () => {
+  const send = async (type, object) => {
+    mockStripe.webhooks.constructEvent.mockReturnValue({ id: 'evt_r', type, data: { object } });
+    const res = mockRes();
+    await webhookHandler(req, res);
+    return res;
+  };
+  const dispute = { id: 'dp_1', payment_intent: 'pi_1', amount: 5500, reason: 'fraudulent' };
+
+  it("records Stripe's running refund total, and only ever raises it", async () => {
+    const res = await send('charge.refunded', { payment_intent: 'pi_1', amount_refunded: 1999 });
+    const [sql, params] = mockPool.query.mock.calls[0];
+    expect(sql).toMatch(/UPDATE orders SET refunded_amount/);
+    expect(sql).toMatch(/refunded_amount < \$1/);
+    expect(params).toEqual(['19.99', 'pi_1']);
+    expect(res.json).toHaveBeenCalledWith({ received: true });
+  });
+
+  it('emails the admin about a dispute with the matching order', async () => {
+    const { sendAdminDisputeAlert } = require('../mailer');
+    mockPool.query.mockResolvedValue({ rows: [ORDER] });
+    await send('charge.dispute.created', dispute);
+    expect(sendAdminDisputeAlert).toHaveBeenCalledWith(dispute, ORDER);
+  });
+
+  it('asks Stripe to retry when the dispute email fails', async () => {
+    require('../mailer').sendAdminDisputeAlert.mockRejectedValueOnce(new Error('mail down'));
+    const res = await send('charge.dispute.created', dispute);
+    expect(res.status).toHaveBeenCalledWith(500);
   });
 });
