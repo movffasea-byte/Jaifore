@@ -226,10 +226,10 @@ async function loadOverview() {
   loadRevenueChart(currentRevenuePeriod);
 
   try {
-    const [products, orders, transactions, users] = await Promise.all([
+    const [products, orders, totals, users] = await Promise.all([
       fetchJson(`${API}/api/products`,     { headers: authHeaders() }),
       fetchJson(`${API}/api/orders`,       { headers: authHeaders() }),
-      fetchJson(`${API}/api/transactions`, { headers: authHeaders() }),
+      fetchJson(`${API}/api/orders/revenue/quick-totals`, { headers: authHeaders() }),
       fetchJson(`${API}/api/users`,        { headers: authHeaders() }),
     ]);
 
@@ -237,10 +237,8 @@ async function loadOverview() {
     document.getElementById('statOrders').textContent   = Array.isArray(orders)   ? orders.length   : '—';
     document.getElementById('statUsers').textContent    = Array.isArray(users)    ? users.length    : '—';
 
-    const revenue = Array.isArray(transactions)
-      ? transactions.filter(t => t.status === 'success').reduce((sum, t) => sum + parseFloat(t.amount || 0), 0)
-      : 0;
-    document.getElementById('statRevenue').textContent = formatMoney(revenue, 'USD');
+    // Same server figure as the all-time total below, so refunds come off here too.
+    document.getElementById('statRevenue').textContent = formatMoney(totals.all_time, 'USD');
 
     renderLowStockBanner(Array.isArray(products) ? products : []);
   } catch (err) {
