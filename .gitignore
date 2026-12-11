@@ -1,0 +1,7 @@
+# Secrets: never commit; keep keys in .env.example instead
+.env
+.env.*
+!.env.example
+
+node_modules/
+*.log
