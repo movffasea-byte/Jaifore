@@ -7,6 +7,7 @@
    title count and (once permitted) a system notification.
    With the page closed, alerts come from web push (backend/push.js): the
    Enable alerts button subscribes this device via /api/push/subscribe.
+   The button hides once notifications are allowed; a page reload re-checks the saved subscription.
    Relies on admin.js globals: API, token, authHeaders, fetchJson,
    formatMoney, switchTab.
    ================================ */
