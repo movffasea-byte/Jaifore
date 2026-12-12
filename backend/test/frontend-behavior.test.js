@@ -343,7 +343,7 @@ describe('admin alerts button (paintControls)', () => {
   const body = src.match(/  function paintControls\(\) \{[\s\S]*?\n  \}/)[0];
   function paint(permission, audioCtx) {
     const enable = { hidden: false };
-    const mute = { setAttribute() {} };
+    const mute = { setAttribute() {}, getAttribute: () => '' };
     const ctx = {
       document: { getElementById: (id) => (id === 'alertEnable' ? enable : mute) },
       window: { Notification: {} }, Notification: { permission }, audioCtx, muted: () => false,
