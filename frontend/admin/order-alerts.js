@@ -139,16 +139,26 @@
     const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
     return Uint8Array.from(raw, c => c.charCodeAt(0));
   }
+  // A saved subscription only works with the key it was made with. If the browser
+  // does not say which key that was, assume it is fine.
+  function keyChanged(saved, wanted) {
+    if (!saved) return false;
+    const a = new Uint8Array(saved);
+    return a.length !== wanted.length || a.some((v, i) => v !== wanted[i]);
+  }
   async function subscribePush() {
     if (!('serviceWorker' in navigator) || !('PushManager' in window) || !token) return;
     if (Notification.permission !== 'granted') return;
     try {
       const reg = await navigator.serviceWorker.ready;
+      const { publicKey } = await fetchJson(`${API}/api/push/key`, { headers: authHeaders() });
+      const key = b64ToBytes(publicKey);
       let sub = await reg.pushManager.getSubscription();
-      if (!sub) {
-        const { publicKey } = await fetchJson(`${API}/api/push/key`, { headers: authHeaders() });
-        sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(publicKey) });
+      if (sub && keyChanged(sub.options && sub.options.applicationServerKey, key)) {
+        await sub.unsubscribe();   // made with an older key: it can never receive our pushes
+        sub = null;
       }
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
       await fetch(`${API}/api/push/subscribe`, {
         method: 'POST',
         headers: { ...authHeaders(), 'Content-Type': 'application/json' },

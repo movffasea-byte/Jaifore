@@ -285,3 +285,55 @@ describe('Studio garment rail and graphics wheel', () => {
     expect(rail).toMatch(/addDesign\(g\.image_url/);
   });
 });
+
+describe('admin push alerts (subscribePush)', () => {
+  // The real functions out of order-alerts.js (indented inside its wrapper), run with stubbed browser parts.
+  const src = read('admin/order-alerts.js');
+  const grab = (name) => {
+    const m = src.match(new RegExp(`  (?:async )?function ${name}\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}`));
+    if (!m) throw new Error(`${name} not found`);
+    return m[0];
+  };
+  const bytes = (...n) => new Uint8Array(n).buffer;
+  const NEW_KEY = 'AQID'; // base64 of bytes 1,2,3
+
+  function run(existing) {
+    const posted = [];
+    const created = { toJSON: () => ({ endpoint: 'new' }), options: { applicationServerKey: bytes(1, 2, 3) } };
+    const pushManager = {
+      getSubscription: async () => existing,
+      subscribe: jest.fn(async () => created),
+    };
+    const ctx = {
+      navigator: { serviceWorker: { ready: Promise.resolve({ pushManager }) } },
+      window: { PushManager: {} },
+      Notification: { permission: 'granted' },
+      token: 't', API: '', authHeaders: () => ({}),
+      fetchJson: async () => ({ publicKey: NEW_KEY }),
+      fetch: async (url, opts) => { posted.push(JSON.parse(opts.body)); },
+      atob: (s) => Buffer.from(s, 'base64').toString('binary'),
+      Uint8Array,
+    };
+    const code = `${grab('b64ToBytes')}\n${grab('keyChanged')}\n${grab('subscribePush')}\nsubscribePush;`;
+    const subscribePush = vm.runInNewContext(`with (ctx) { ${code} }`, { ctx });
+    return { subscribePush, pushManager, posted };
+  }
+
+  it('replaces a subscription made with an older key', async () => {
+    const old = { unsubscribe: jest.fn(async () => true), options: { applicationServerKey: bytes(9, 9, 9) } };
+    const { subscribePush, pushManager, posted } = run(old);
+    await subscribePush();
+    expect(old.unsubscribe).toHaveBeenCalled();
+    expect(pushManager.subscribe).toHaveBeenCalled();
+    expect(posted).toEqual([{ endpoint: 'new' }]);
+  });
+
+  it('keeps a subscription that already uses the current key', async () => {
+    const same = { unsubscribe: jest.fn(), toJSON: () => ({ endpoint: 'same' }), options: { applicationServerKey: bytes(1, 2, 3) } };
+    const { subscribePush, pushManager, posted } = run(same);
+    await subscribePush();
+    expect(same.unsubscribe).not.toHaveBeenCalled();
+    expect(pushManager.subscribe).not.toHaveBeenCalled();
+    expect(posted).toEqual([{ endpoint: 'same' }]);
+  });
+});
