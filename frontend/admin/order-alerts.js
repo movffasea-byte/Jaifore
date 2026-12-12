@@ -173,7 +173,9 @@
     const mute = document.getElementById('alertMute');
     if (!enable || !mute) return;
     const perm = 'Notification' in window ? Notification.permission : 'unsupported';
-    enable.hidden = perm === 'granted' && audioCtx && audioCtx.state === 'running';
+    // Push alerts need only the permission. The chime unlocks by itself on the first tap
+    // on the page, so the button must not come back on every page load.
+    enable.hidden = perm === 'granted';
     enable.textContent = perm === 'denied' ? 'Alerts blocked in browser' : 'Enable alerts';
     enable.disabled = perm === 'denied';
     mute.textContent = muted() ? '🔕' : '🔔';

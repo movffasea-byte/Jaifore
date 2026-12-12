@@ -337,3 +337,25 @@ describe('admin push alerts (subscribePush)', () => {
     expect(posted).toEqual([{ endpoint: 'same' }]);
   });
 });
+
+describe('admin alerts button (paintControls)', () => {
+  const src = read('admin/order-alerts.js');
+  const body = src.match(/  function paintControls\(\) \{[\s\S]*?\n  \}/)[0];
+  function paint(permission, audioCtx) {
+    const enable = { hidden: false };
+    const mute = { setAttribute() {} };
+    const ctx = {
+      document: { getElementById: (id) => (id === 'alertEnable' ? enable : mute) },
+      window: { Notification: {} }, Notification: { permission }, audioCtx, muted: () => false,
+    };
+    vm.runInNewContext(`with (ctx) { ${body}\n paintControls(); }`, { ctx });
+    return enable;
+  }
+
+  it('stays hidden after a page reload once alerts are allowed (sound unlocks on the first tap)', () => {
+    expect(paint('granted', null).hidden).toBe(true);
+  });
+  it('shows the button before alerts are allowed', () => {
+    expect(paint('default', null).hidden).toBe(false);
+  });
+});
