@@ -54,7 +54,7 @@
     } catch { return; } // no rail: the Studio still works
     if (list.length < 2) return;
 
-    const flat = reduceMotion || window.matchMedia('(max-width: 760px)').matches;
+    const flat = reduceMotion || window.matchMedia('(max-width: 760px), (hover: none) and (pointer: coarse)').matches; // touch screens get the swipe row at any width
     band.classList.toggle('rail-flat', flat);
     band.hidden = false;
 
@@ -107,7 +107,7 @@
         if (auto && !hover && !document.hidden) { angle -= dt * 0.01; place(); }
         requestAnimationFrame(tick);
       })(last);
-      band.addEventListener('pointerenter', () => { hover = true; });
+      band.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') hover = true; }); // a tap is not a hover
       band.addEventListener('pointerleave', () => { hover = false; });
       band.addEventListener('focusin', () => { hover = true; });
       band.addEventListener('focusout', () => { hover = false; });

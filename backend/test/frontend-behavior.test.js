@@ -251,6 +251,11 @@ describe('Studio garment rail and graphics wheel', () => {
     expect(() => new vm.Script(rail)).not.toThrow();
   });
 
+  it('touch screens get the swipe row at any width, and a tap does not freeze the spin', () => {
+    expect(rail).toMatch(/matchMedia\('[^']*\(hover: none\) and \(pointer: coarse\)/);
+    expect(rail).toMatch(/pointerenter', \(e\) => \{ if \(e\.pointerType === 'mouse'\)/);
+  });
+
   it('the page loads the rail script after configurator.js, plus its styles and containers', () => {
     expect(html.indexOf('src="scripts/studio-rail.js"')).toBeGreaterThan(html.indexOf('src="scripts/configurator.js"'));
     expect(html).toContain('styles/studio-rail.css');
