@@ -57,7 +57,7 @@ function loadSW() {
 }
 
 const img = (body, ageMs = 0) => new Response(body, { headers: { date: new Date(Date.now() - ageMs).toUTCString() } });
-const seed = async (sw, url, body, ageMs) => (await sw.caches.open('jaifore-v12-assets')).put({ url }, img(body, ageMs));
+const seed = async (sw, url, body, ageMs) => (await sw.caches.open('jaifore-v13-assets')).put({ url }, img(body, ageMs));
 const PHOTO = `${ORIGIN}/images/tee-front.jpg`;
 
 describe('service worker: product photos', () => {
@@ -65,7 +65,7 @@ describe('service worker: product photos', () => {
     const sw = loadSW(); sw.network.fetch.mockResolvedValue(img('NEW'));
     const { response } = await sw.handle(PHOTO);
     expect(await response.text()).toBe('NEW');
-    expect(sw.stores.get('jaifore-v12-assets').map.has(PHOTO)).toBe(true);
+    expect(sw.stores.get('jaifore-v13-assets').map.has(PHOTO)).toBe(true);
   });
 
   it('serves a photo under a day old from the cache without touching the network', async () => {
@@ -98,7 +98,7 @@ describe('service worker: product photos', () => {
   });
 
   it('treats a photo with no Date header as stale (refreshes it)', async () => {
-    const sw = loadSW(); await (await sw.caches.open('jaifore-v12-assets')).put({ url: PHOTO }, new Response('NODATE'));
+    const sw = loadSW(); await (await sw.caches.open('jaifore-v13-assets')).put({ url: PHOTO }, new Response('NODATE'));
     sw.network.fetch.mockResolvedValue(img('NEW'));
     await sw.handle(PHOTO);
     expect(sw.network.fetch).toHaveBeenCalled();
@@ -108,7 +108,7 @@ describe('service worker: product photos', () => {
     const sw = loadSW(); sw.network.fetch.mockImplementation(async () => img('x'));
     for (let i = 0; i < 230; i++) await sw.handle(`${ORIGIN}/images/p${i}.jpg`);
     await new Promise(r => setImmediate(r));
-    const cache = sw.stores.get('jaifore-v12-assets');
+    const cache = sw.stores.get('jaifore-v13-assets');
     expect(cache.map.size).toBeLessThanOrEqual(200);
     expect(cache.map.has(`${ORIGIN}/images/p229.jpg`)).toBe(true);   // newest kept
     expect(cache.map.has(`${ORIGIN}/images/p0.jpg`)).toBe(false);    // oldest dropped
@@ -118,11 +118,11 @@ describe('service worker: product photos', () => {
 describe('service worker: pages and the rest', () => {
   it('caps the page cache but never evicts the offline page', async () => {
     const sw = loadSW();
-    await (await sw.caches.open('jaifore-v12-shell')).addAll(['offline', 'manifest.webmanifest']);
+    await (await sw.caches.open('jaifore-v13-shell')).addAll(['offline', 'manifest.webmanifest']);
     sw.network.fetch.mockImplementation(async () => new Response('page'));
     for (let i = 0; i < 120; i++) await sw.handle(`${ORIGIN}/category?cat=x${i}`, { mode: 'navigate' });
     await new Promise(r => setImmediate(r));
-    const cache = sw.stores.get('jaifore-v12-shell');
+    const cache = sw.stores.get('jaifore-v13-shell');
     expect(cache.map.size).toBeLessThanOrEqual(80);
     expect(cache.map.has(`${ORIGIN}/offline`)).toBe(true);
     expect(cache.map.has(`${ORIGIN}/manifest.webmanifest`)).toBe(true);
@@ -130,7 +130,7 @@ describe('service worker: pages and the rest', () => {
 
   it('falls back to the offline page when a page cannot be loaded', async () => {
     const sw = loadSW();
-    await (await sw.caches.open('jaifore-v12-shell')).addAll(['offline']);
+    await (await sw.caches.open('jaifore-v13-shell')).addAll(['offline']);
     sw.network.fetch.mockRejectedValue(new Error('offline'));
     const { response } = await sw.handle(`${ORIGIN}/services`, { mode: 'navigate' });
     expect(await response.text()).toBe('pre');
@@ -157,7 +157,7 @@ describe('service worker: pages and the rest', () => {
   });
 
   it('bumped the cache version so old caches are dropped', () => {
-    expect(read('sw.js')).toMatch(/CACHE_VERSION = 'jaifore-v12'/);
+    expect(read('sw.js')).toMatch(/CACHE_VERSION = 'jaifore-v13'/);
   });
 });
 
