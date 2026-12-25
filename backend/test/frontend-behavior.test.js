@@ -256,6 +256,12 @@ describe('Studio garment rail and graphics wheel', () => {
     expect(rail).toMatch(/pointerenter', \(e\) => \{ if \(e\.pointerType === 'mouse'\)/);
   });
 
+  it('the swipe row turns off preserve-3d so a finger can scroll it in WebKit', () => {
+    const css = read('styles/studio-rail.css');
+    const flatRing = css.match(/\.rail-flat \.rail-ring \{[^}]*\}/)[0];
+    expect(flatRing).toMatch(/transform-style:\s*flat/);
+  });
+
   it('the page loads the rail script after configurator.js, plus its styles and containers', () => {
     expect(html.indexOf('src="scripts/studio-rail.js"')).toBeGreaterThan(html.indexOf('src="scripts/configurator.js"'));
     expect(html).toContain('styles/studio-rail.css');

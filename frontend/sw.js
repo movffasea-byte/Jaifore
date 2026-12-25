@@ -15,7 +15,7 @@
    - Both caches are capped, so they cannot grow without limit.
    Bump CACHE_VERSION to drop old caches after a change here.
    ================================ */
-const CACHE_VERSION = 'jaifore-v13';
+const CACHE_VERSION = 'jaifore-v14';
 const SHELL_CACHE   = `${CACHE_VERSION}-shell`;
 const ASSET_CACHE   = `${CACHE_VERSION}-assets`;
 
