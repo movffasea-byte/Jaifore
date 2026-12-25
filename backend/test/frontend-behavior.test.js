@@ -262,6 +262,10 @@ describe('Studio garment rail and graphics wheel', () => {
     expect(flatRing).toMatch(/transform-style:\s*flat/);
   });
 
+  it('in the swipe row a long name wraps inside its own tile instead of running under the next one', () => {
+    expect(read('styles/studio-rail.css').match(/\.rail-flat \.rail-tag \{[^}]*\}/)[0]).toMatch(/white-space:\s*normal/);
+  });
+
   it('the page loads the rail script after configurator.js, plus its styles and containers', () => {
     expect(html.indexOf('src="scripts/studio-rail.js"')).toBeGreaterThan(html.indexOf('src="scripts/configurator.js"'));
     expect(html).toContain('styles/studio-rail.css');

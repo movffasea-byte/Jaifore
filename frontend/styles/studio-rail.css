@@ -60,7 +60,7 @@
 }
 .rail-flat .rail-ring::-webkit-scrollbar { display: none; }
 .rail-flat .rail-ring .rail-item { position: static; flex: 0 0 112px; margin: 0; scroll-snap-align: center; transform: none; opacity: 1; }
-.rail-flat .rail-tag { opacity: 1; }
+.rail-flat .rail-tag { opacity: 1; white-space: normal; max-width: 100%; line-height: 1.25; border-radius: 12px; }
 .rail-flat .rail-item:hover .rail-card { transform: none; }
 
 /* ── Graphics wheel ───────────────────────────────── */
