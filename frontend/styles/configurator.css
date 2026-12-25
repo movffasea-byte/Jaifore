@@ -758,6 +758,7 @@
    Desktop: big preview filling the stage, controls in a floating card.
    Phones: the same controls become a bottom sheet (see the end of configurator.js). */
 .sheet-handle { display: none; }
+.sheet-hide { display: none; }
 
 @media (min-width: 769px) {
   .studio {
@@ -841,4 +842,19 @@
   .studio-panel:not(.expanded) .panel-section { display: none; }
 
   .studio ~ .footer { margin-bottom: 170px; }
+
+  /* Hidden: only the handle bar stays, so the page behind (and the footer) is not covered */
+  .sheet-hide {
+    display: flex; align-items: center; justify-content: center;
+    position: absolute; top: 0.2rem; right: 0.4rem;
+    width: 44px; height: 44px; padding: 0;
+    background: none; border: none; cursor: pointer;
+    color: var(--muted); font-size: 1rem;
+  }
+  .studio-panel.sheet-hidden .sheet-hide,
+  .studio-panel.sheet-hidden .panel-section,
+  .studio-panel.sheet-hidden .cta-row,
+  .studio-panel.sheet-hidden .studio-msg { display: none; }
+  .studio-panel.sheet-hidden { max-height: none; }
+  body.sheet-is-hidden .studio ~ .footer { margin-bottom: 64px; }
 }

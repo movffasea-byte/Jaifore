@@ -1459,8 +1459,18 @@ window.JaiforeCurrency?.init().then(() => {
   const handle = document.getElementById('sheetHandle');
   if (!panel || !handle) return;
 
+  const hideBtn = document.getElementById('sheetHide');
+  const setHidden = (hidden) => {
+    panel.classList.toggle('sheet-hidden', hidden);
+    document.body.classList.toggle('sheet-is-hidden', hidden);
+    if (hidden) panel.classList.remove('expanded');
+    handle.setAttribute('aria-expanded', String(!hidden && panel.classList.contains('expanded')));
+  };
+
   handle.addEventListener('click', () => {
+    if (panel.classList.contains('sheet-hidden')) { setHidden(false); return; } // bring the bar back
     const open = panel.classList.toggle('expanded');
     handle.setAttribute('aria-expanded', String(open));
   });
+  if (hideBtn) hideBtn.addEventListener('click', () => setHidden(true));
 })();

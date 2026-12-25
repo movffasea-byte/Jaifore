@@ -266,6 +266,15 @@ describe('Studio garment rail and graphics wheel', () => {
     expect(read('styles/studio-rail.css').match(/\.rail-flat \.rail-tag \{[^}]*\}/)[0]).toMatch(/white-space:\s*normal/);
   });
 
+  it('on phones the bottom sheet can be hidden down to its handle and brought back', () => {
+    const css = read('styles/configurator.css');
+    expect(html).toContain('id="sheetHide"');
+    expect(css).toMatch(/\.studio-panel\.sheet-hidden \.cta-row/);
+    expect(css).toMatch(/body\.sheet-is-hidden \.studio ~ \.footer/);
+    expect(configurator).toMatch(/sheetHide/);
+    expect(configurator).toMatch(/classList\.contains\('sheet-hidden'\)\) \{ setHidden\(false\)/);
+  });
+
   it('the page loads the rail script after configurator.js, plus its styles and containers', () => {
     expect(html.indexOf('src="scripts/studio-rail.js"')).toBeGreaterThan(html.indexOf('src="scripts/configurator.js"'));
     expect(html).toContain('styles/studio-rail.css');
