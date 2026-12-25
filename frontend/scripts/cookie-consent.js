@@ -4,8 +4,27 @@
    ================================ */
 
 (function () {
-  // Don't show if already accepted or declined
-  if (localStorage.getItem('jaifore_cookie_consent_v2')) return;
+  const KEY = 'jaifore_cookie_consent_v2';
+
+  // Meta and Google leave these on the visitor's browser; take them off when consent is withdrawn
+  function clearTrackerCookies() {
+    const host = location.hostname.split('.');
+    const domains = ['', location.hostname];
+    for (let i = 1; i < host.length - 1; i++) domains.push('.' + host.slice(i).join('.'));
+    domains.push('.' + location.hostname);
+    document.cookie.split(';').forEach((c) => {
+      const name = c.split('=')[0].trim();
+      if (!/^(_fbp|_fbc|_ga|_gid|_gat)/.test(name)) return;
+      domains.forEach((d) => {
+        document.cookie = name + '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/' + (d ? '; domain=' + d : '');
+      });
+    });
+  }
+
+  // Opens the banner. Runs on first visit, and again from the footer "Cookie settings" link.
+  function show() {
+  if (document.getElementById('cookieBanner')) return;
+  const before = localStorage.getItem(KEY);
 
   const banner = document.createElement('div');
   banner.id = 'cookieBanner';
@@ -71,12 +90,27 @@
   }, 800);
 
   function dismiss(choice) {
-    localStorage.setItem('jaifore_cookie_consent_v2', choice);
+    localStorage.setItem(KEY, choice);
     window.dispatchEvent(new CustomEvent('jaifore:consent', { detail: choice }));
     banner.style.transform = 'translateY(100%)';
     setTimeout(() => banner.remove(), 400);
+    if (before === 'accepted' && choice === 'declined') {
+      // Scripts that already loaded cannot be unloaded: clear their cookies and reload without them
+      clearTrackerCookies();
+      setTimeout(() => location.reload(), 450);
+    }
   }
 
   document.getElementById('cookieAccept').addEventListener('click', () => dismiss('accepted'));
   document.getElementById('cookieDecline').addEventListener('click', () => dismiss('declined'));
+  }
+
+  if (!localStorage.getItem(KEY)) show();
+
+  document.addEventListener('click', (e) => {
+    const link = e.target.closest && e.target.closest('[data-cookie-settings]');
+    if (!link) return;
+    e.preventDefault();
+    show();
+  });
 })();

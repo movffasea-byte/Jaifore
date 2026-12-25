@@ -370,3 +370,24 @@ describe('admin alerts button (paintControls)', () => {
     expect(paint('default', null).hidden).toBe(false);
   });
 });
+
+describe('Cookie settings link', () => {
+  const pages = fs.readdirSync(FRONTEND).filter((f) => f.endsWith('.html') && read(f).includes('footer-legal'));
+
+  it('every page with a footer has the link and loads the consent script', () => {
+    expect(pages.length).toBeGreaterThanOrEqual(13);
+    pages.forEach((f) => {
+      const html = read(f);
+      expect(html).toContain('data-cookie-settings');
+      expect(html).toContain('scripts/cookie-consent.js');
+    });
+  });
+
+  it('the consent script reopens the banner from the link and drops tracking when consent is withdrawn', () => {
+    const js = read('scripts/cookie-consent.js');
+    expect(() => new vm.Script(js)).not.toThrow();
+    expect(js).toContain('[data-cookie-settings]');
+    expect(js).toMatch(/before === 'accepted' && choice === 'declined'/);
+    expect(js).toContain('location.reload()');
+  });
+});
