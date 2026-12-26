@@ -107,3 +107,8 @@
 @media (prefers-reduced-motion: reduce) {
   .rail-card, .gd-slot { transition: none; }
 }
+
+/* Phones: the rail already sits under the header, so the Studio's 70px header offset is a dead gap */
+@media (max-width: 768px) {
+  .rail-band:not([hidden]) + .studio { padding-top: 0.25rem; }
+}

@@ -275,6 +275,10 @@ describe('Studio garment rail and graphics wheel', () => {
     expect(configurator).toMatch(/classList\.contains\('sheet-hidden'\)\) \{ setHidden\(false\)/);
   });
 
+  it('on phones the Studio drops its header offset while the rail is showing, so there is no dead gap', () => {
+    expect(read('styles/studio-rail.css')).toMatch(/max-width: 768px\) \{\s*\.rail-band:not\(\[hidden\]\) \+ \.studio \{ padding-top:/);
+  });
+
   it('the page loads the rail script after configurator.js, plus its styles and containers', () => {
     expect(html.indexOf('src="scripts/studio-rail.js"')).toBeGreaterThan(html.indexOf('src="scripts/configurator.js"'));
     expect(html).toContain('styles/studio-rail.css');
